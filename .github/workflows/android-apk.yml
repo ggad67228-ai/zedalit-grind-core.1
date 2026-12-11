@@ -40,6 +40,34 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Build auth deep-link bridge
+        run: npx esbuild auth-bridge.js --bundle --format=esm --outfile=www/auth-bridge.js
+
+      - name: Configure Android email callback link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          marker = '<activity android:name=".MainActivity"'
+          i = s.find(marker)
+          if i < 0:
+              marker = '<activity'
+              i = s.find(marker)
+          if i < 0:
+              raise SystemExit('MainActivity activity not found in AndroidManifest.xml')
+          end = s.find('>', i) + 1
+          intent = '''
+                  <intent-filter>
+                      <action android:name="android.intent.action.VIEW" />
+                      <category android:name="android.intent.category.DEFAULT" />
+                      <category android:name="android.intent.category.BROWSABLE" />
+                      <data android:scheme="com.zedalit.grindcore" android:host="auth-callback" />
+                  </intent-filter>'''
+          s = s[:end] + intent + s[end:]
+          p.write_text(s)
+          PY
+
       - name: Sync web app
         run: npx cap sync android
 
