@@ -1,6 +1,6 @@
 import { App } from '@capacitor/app';
 
-App.addListener('appUrlOpen', async ({ url }) => {
+async function handleAuthUrl(url) {
   try {
     const callback = new URL(url);
     const client = window.ZEDALIT_AUTH_CLIENT;
@@ -20,4 +20,9 @@ App.addListener('appUrlOpen', async ({ url }) => {
   } catch (error) {
     console.error('ZEDALIT auth callback failed:', error);
   }
-});
+}
+
+App.addListener('appUrlOpen', ({ url }) => handleAuthUrl(url));
+App.getLaunchUrl().then((launch) => {
+  if (launch?.url) handleAuthUrl(launch.url);
+}).catch((error) => console.error('ZEDALIT launch URL failed:', error));
