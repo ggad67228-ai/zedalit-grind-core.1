@@ -47,6 +47,7 @@ const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
 let lbSort='crystals',lbUser=null,lbBusy=false;
 const nickKey='zedalit-leaderboard-nickname';
 
+function setupAuthUI(){
 async function authMsg(message){$('authStatus').textContent=message}
 function authFields(){return {email:$('authEmail').value.trim(),password:$('authPassword').value}}
 if(db){
@@ -78,6 +79,8 @@ $('authReset').onclick=async()=>{
  try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;authMsg('Письмо для сброса отправлено. Открой его, вернись в игру и задай новый пароль кнопкой выше.')}
  catch(e){authMsg('Не удалось отправить письмо: '+e.message)}
 };
+
+}
 
 const lbEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function lbInit(){
@@ -116,6 +119,7 @@ const defs=[{id:'pick',name:'Плазменная кирка',icon:'⚒',desc:'+
 const fresh=()=>({crystals:0,earned:0,best:0,clicks:0,rebirths:0,levels:{},nextChallenge:0,last:Date.now(),mult:1});
 let s;try{s={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')};s.levels=s.levels||{}}catch{s=fresh()}
 const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('ru-RU'),lvl=id=>s.levels[id]||0,cost=d=>Math.floor(d.base*Math.pow(d.growth,lvl(d.id))),total=()=>Object.values(s.levels).reduce((a,b)=>a+b,0),power=()=> (1+lvl('pick'))*s.mult*(1+lvl('boost')*.15),passive=()=>lvl('drill')*s.mult*(1+lvl('boost')*.15),crit=()=>Math.min(.5,.05+lvl('crit')*.02),xp=()=>s.earned,level=()=>Math.floor(Math.sqrt(xp()/100))+1,goal=()=>level()*level()*100;
+setupAuthUI();
 function save(){s.last=Date.now();localStorage.setItem(KEY,JSON.stringify(s));$('saved').textContent='● СОХРАНЕНО'}
 function gain(n){s.crystals+=n;s.earned+=n;s.best=Math.max(s.best,s.crystals)}
 function toast(t){$('result').textContent=t}
