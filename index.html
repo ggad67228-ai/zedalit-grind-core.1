@@ -19,10 +19,56 @@
 <section class="card"><div class="label">ТВОЙ БАЛАНС</div><div class="balance" id="balance">0 <span>◆</span></div><p class="muted">Кристаллы ядра</p><div class="row"><span>Всего добыто</span><b id="earned">0</b></div><div class="row"><span>Множитель</span><b id="mult">×1.00</b></div><div class="row"><span>Перерождения</span><b id="rebirths">0</b></div></section>
 <section class="card"><div class="label">КАЖДЫЕ 10 МИНУТ</div><h2>Испытание ядра ⚡</h2><p class="muted">Поставь немного игровых кристаллов. Победа даст награду, проигрыш заберёт ставку. Это только игровая валюта.</p><div class="timer" id="timer">ГОТОВО К ИСПЫТАНИЮ</div><label class="muted" for="bet">Ставка</label><input class="input" id="bet" type="number" min="1" value="10"><button class="action full" id="challenge">Начать испытание</button><p class="result" id="result">Шанс победы: 65%</p></section>
 <section class="card"><div class="label">ПЕРЕРОЖДЕНИЕ</div><h2>Перезапуск системы</h2><p class="muted">Сбрось улучшения и баланс, чтобы получить постоянный бонус к добыче.</p><div class="row"><span>Текущий бонус</span><b id="bonus">×1.00</b></div><button class="action secondary full" id="rebirth">Переродиться · 10 000</button></section>
+<section class="card" id="leaderboard">
+<div class="label">ГЛОБАЛЬНЫЙ РЕЙТИНГ</div><h2>🏆 Лидерборд TOP 100</h2>
+<p class="muted" id="lbStatus">Подключение к рейтингу...</p>
+<div style="display:flex;gap:8px;margin:12px 0"><input class="input" id="lbNick" maxlength="16" minlength="2" placeholder="Твой ник (2–16 символов)"><button class="action" id="lbPublish">В рейтинг</button></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="action secondary" data-lb="crystals">💎 Кристаллы</button><button class="action secondary" data-lb="level">⭐ Уровень</button><button class="action secondary" data-lb="rebirths">🔄 Перерождения</button></div>
+<div id="leaderRows" style="margin-top:12px"><p class="muted">Загружаем игроков...</p></div>
+</section>
 <section class="card"><div class="label">СТАТИСТИКА</div><div class="statgrid"><div><small>Кликов</small><b id="clicks">0</b></div><div><small>Улучшений</small><b id="bought">0</b></div><div><small>Лучший баланс</small><b id="best">0</b></div></div><button class="action secondary full" id="reset">Сбросить сохранение</button></section>
 </div></div><div class="footer">ZEDALIT GRIND CORE · Сохранение работает в этом браузере на этом устройстве</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (()=>{const KEY='zedalit-grind-core-save-v1',cooldown=600000;
+const SUPABASE_URL='https://rmmpoggjpuieplhdmqdj.supabase.co';
+const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
+const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
+let lbSort='crystals',lbUser=null,lbBusy=false;
+const nickKey='zedalit-leaderboard-nickname';
+const lbEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function lbInit(){
+ if(!db){$('lbStatus').textContent='Не удалось загрузить модуль рейтинга.';return}
+ $('lbNick').value=localStorage.getItem(nickKey)||'';
+ try{
+  let {data:{session},error}=await db.auth.getSession();if(error)throw error;
+  if(!session){const sign=await db.auth.signInAnonymously();if(sign.error)throw sign.error;session=sign.data.session}
+  lbUser=session.user;$('lbStatus').textContent='Подключено к глобальному рейтингу. Задай ник и нажми «В рейтинг».';
+  await lbLoad();
+ }catch(e){$('lbStatus').textContent='Вход не включён или не удался: '+(e.message||'ошибка')+'. В Supabase включи Authentication → Sign In / Providers → Anonymous Sign-Ins.'}
+}
+async function lbPublish(){
+ if(lbBusy)return;const nickname=$('lbNick').value.trim();
+ if(nickname.length<2||nickname.length>16){$('lbStatus').textContent='Ник должен быть от 2 до 16 символов.';return}
+ if(!lbUser){await lbInit();if(!lbUser)return}
+ lbBusy=true;$('lbPublish').disabled=true;
+ try{
+  const {error}=await db.from('players').upsert({user_id:lbUser.id,nickname,crystals:Math.floor(s.crystals),level:level(),rebirths:s.rebirths,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw error;localStorage.setItem(nickKey,nickname);$('lbStatus').textContent='Результат опубликован!';await lbLoad();
+ }catch(e){$('lbStatus').textContent='Не удалось отправить результат: '+e.message}
+ finally{lbBusy=false;$('lbPublish').disabled=false}
+}
+async function lbLoad(){
+ if(!db)return;const col=lbSort;
+ try{
+  const {data,error}=await db.from('players').select('nickname,crystals,level,rebirths').order(col,{ascending:false}).limit(100);
+  if(error)throw error;
+  const rows=$('leaderRows');rows.innerHTML='';
+  if(!data?.length){rows.innerHTML='<p class="muted">Пока игроков нет. Стань первым!</p>';return}
+  rows.innerHTML=data.map((p,i)=>'<div class="row" style="padding:10px 4px;border-bottom:1px solid #ffffff12"><span style="color:#c8adff;min-width:28px">#'+(i+1)+'</span><b style="color:#f5f1ff;flex:1;text-align:left">'+lbEsc(p.nickname)+'</b><span>'+({crystals:'💎 '+Number(p.crystals).toLocaleString('ru-RU'),level:'⭐ '+p.level,rebirths:'🔄 '+p.rebirths}[col])+'</span></div>').join('');
+ }catch(e){$('leaderRows').innerHTML='<p class="muted">Ошибка загрузки: '+lbEsc(e.message)+'</p>'}
+}
+
 const defs=[{id:'pick',name:'Плазменная кирка',icon:'⚒',desc:'+1 кристалл за клик',base:25,growth:1.55},{id:'drill',name:'Авто-бур',icon:'⛏',desc:'+1 кристалл в секунду',base:80,growth:1.62},{id:'boost',name:'Усилитель ядра',icon:'✧',desc:'+15% ко всей добыче',base:180,growth:1.8},{id:'crit',name:'Критический импульс',icon:'ϟ',desc:'+2% к крит. шансу',base:250,growth:1.9}];
 const fresh=()=>({crystals:0,earned:0,best:0,clicks:0,rebirths:0,levels:{},nextChallenge:0,last:Date.now(),mult:1});
 let s;try{s={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')};s.levels=s.levels||{}}catch{s=fresh()}
@@ -38,6 +84,10 @@ $('mine').onclick=()=>{let n=power(),critical=Math.random()<crit();if(critical)n
 $('challenge').onclick=()=>{let amount=Math.floor(Number($('bet').value));if(Date.now()<s.nextChallenge)return toast('Испытание пока на перезарядке.');if(!Number.isFinite(amount)||amount<1||amount>s.crystals)return toast('Укажи ставку в пределах баланса.');s.crystals-=amount;s.nextChallenge=Date.now()+cooldown;if(Math.random()<.65){gain(amount*2);toast('Победа! Ты выиграл '+fmt(amount*2)+' кристаллов.')}else toast('Неудача! Ставка потеряна. Попробуй позже.');save();render()};
 $('rebirth').onclick=()=>{if(s.crystals<10000)return;if(!confirm('Перерождение сбросит баланс и улучшения. Продолжить?'))return;s.crystals=0;s.levels={};s.rebirths++;s.mult=1+s.rebirths*.25;save();render();toast('Перерождение завершено! Множитель увеличен.')};
 $('reset').onclick=()=>{if(!confirm('Удалить весь игровой прогресс?'))return;s=fresh();save();render();toast('Прогресс сброшен.')};
+$('lbPublish').onclick=lbPublish;
+document.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{lbSort=b.dataset.lb;lbLoad()});
+lbInit();
+setInterval(()=>{if(lbUser)lbPublish()},30000);
 let elapsed=Math.min(10800,Math.max(0,(Date.now()-(s.last||Date.now()))/1000));if(elapsed>2){let offline=passive()*elapsed*.5;if(offline>0){gain(offline);toast('Пока тебя не было, добыто '+fmt(offline)+' кристаллов.')}}save();render();setInterval(()=>{let n=passive();if(n>0){gain(n);save();render()}else render()},1000);
 })();
 </script></body></html>
