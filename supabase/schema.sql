@@ -19,13 +19,22 @@ create policy "Leaderboard is publicly readable"
 drop policy if exists "Players can create their own score" on public.players;
 create policy "Players can create their own score"
   on public.players for insert to authenticated
-  with check (auth.uid() = user_id);
+  with check (
+    auth.uid() = user_id
+    and coalesce((select (auth.jwt()->>'is_anonymous')::boolean), false) = false
+  );
 
 drop policy if exists "Players can update their own score" on public.players;
 create policy "Players can update their own score"
   on public.players for update to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using (
+    auth.uid() = user_id
+    and coalesce((select (auth.jwt()->>'is_anonymous')::boolean), false) = false
+  )
+  with check (
+    auth.uid() = user_id
+    and coalesce((select (auth.jwt()->>'is_anonymous')::boolean), false) = false
+  );
 
 grant select on public.players to anon, authenticated;
 grant insert, update on public.players to authenticated;
