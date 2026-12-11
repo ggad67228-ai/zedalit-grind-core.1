@@ -19,6 +19,16 @@
 <section class="card"><div class="label">ТВОЙ БАЛАНС</div><div class="balance" id="balance">0 <span>◆</span></div><p class="muted">Кристаллы ядра</p><div class="row"><span>Всего добыто</span><b id="earned">0</b></div><div class="row"><span>Множитель</span><b id="mult">×1.00</b></div><div class="row"><span>Перерождения</span><b id="rebirths">0</b></div></section>
 <section class="card"><div class="label">КАЖДЫЕ 10 МИНУТ</div><h2>Испытание ядра ⚡</h2><p class="muted">Поставь немного игровых кристаллов. Победа даст награду, проигрыш заберёт ставку. Это только игровая валюта.</p><div class="timer" id="timer">ГОТОВО К ИСПЫТАНИЮ</div><label class="muted" for="bet">Ставка</label><input class="input" id="bet" type="number" min="1" value="10"><button class="action full" id="challenge">Начать испытание</button><p class="result" id="result">Шанс победы: 65%</p></section>
 <section class="card"><div class="label">ПЕРЕРОЖДЕНИЕ</div><h2>Перезапуск системы</h2><p class="muted">Сбрось улучшения и баланс, чтобы получить постоянный бонус к добыче.</p><div class="row"><span>Текущий бонус</span><b id="bonus">×1.00</b></div><button class="action secondary full" id="rebirth">Переродиться · 10 000</button></section>
+<section class="card" id="account">
+<div class="label">АККАУНТ И СОХРАНЕНИЕ</div><h2>Привяжи прогресс к почте</h2>
+<p class="muted" id="authStatus">Сейчас прогресс аккаунта хранится в браузере. Привяжи почту, чтобы входить с другого устройства.</p>
+<input class="input" id="authEmail" type="email" autocomplete="email" placeholder="Твоя почта" style="margin-top:10px">
+<input class="input" id="authPassword" type="password" autocomplete="new-password" placeholder="Пароль (минимум 8 символов)" style="margin-top:8px">
+<div class="shop" style="grid-template-columns:1fr 1fr">
+<button class="action" id="authLink">Привязать почту</button><button class="action secondary" id="authSetPass">Задать пароль</button>
+<button class="action secondary" id="authLogin">Войти</button><button class="action secondary" id="authReset">Сбросить пароль</button>
+</div><p class="muted">При привязке сначала подтверди почту по письму, затем задай пароль. Не сообщай пароль никому.</p>
+</section>
 <section class="card" id="leaderboard">
 <div class="label">ГЛОБАЛЬНЫЙ РЕЙТИНГ</div><h2>🏆 Лидерборд TOP 100</h2>
 <p class="muted" id="lbStatus">Подключение к рейтингу...</p>
@@ -36,6 +46,39 @@ const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
 let lbSort='crystals',lbUser=null,lbBusy=false;
 const nickKey='zedalit-leaderboard-nickname';
+
+async function authMsg(message){$('authStatus').textContent=message}
+function authFields(){return {email:$('authEmail').value.trim(),password:$('authPassword').value}}
+if(db){
+ db.auth.onAuthStateChange((event,session)=>{
+  if(session?.user){lbUser=session.user}
+  if(event==='PASSWORD_RECOVERY'){authMsg('Ссылка подтверждена. Введи новый пароль и нажми «Задать пароль».')}
+  else if(event==='SIGNED_IN' && session?.user){authMsg('Вход выполнен. Теперь нажми «В рейтинг», чтобы обновить таблицу.')}
+ });
+}
+$('authLink').onclick=async()=>{
+ const {email}=authFields();if(!email||!email.includes('@'))return authMsg('Введи корректную почту.');
+ try{const {data:{session}}=await db.auth.getSession();if(!session?.user?.is_anonymous)return authMsg('Ты уже вошёл в постоянный аккаунт. Для смены почты используй настройки аккаунта.');
+ const {error}=await db.auth.updateUser({email});if(error)throw error;
+ authMsg('Письмо отправлено. Подтверди почту по ссылке из письма, вернись сюда и задай пароль.');
+ }catch(e){authMsg('Не получилось привязать почту: '+e.message+'. Возможно, в Supabase нужно включить ручную привязку identities.')}
+};
+$('authSetPass').onclick=async()=>{
+ const {password}=authFields();if(password.length<8)return authMsg('Пароль должен содержать минимум 8 символов.');
+ try{const {error}=await db.auth.updateUser({password});if(error)throw error;authMsg('Пароль сохранён. Теперь аккаунт защищён паролем.')}
+ catch(e){authMsg('Не удалось задать пароль: '+e.message+'. Сначала подтверди почту по письму.')}
+};
+$('authLogin').onclick=async()=>{
+ const {email,password}=authFields();if(!email||!password)return authMsg('Введи почту и пароль.');
+ try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;lbUser=data.user;authMsg('Вход выполнен! Нажми «В рейтинг», чтобы отправить свой результат.');await lbLoad()}
+ catch(e){authMsg('Ошибка входа: '+e.message)}
+};
+$('authReset').onclick=async()=>{
+ const {email}=authFields();if(!email||!email.includes('@'))return authMsg('Сначала введи почту аккаунта.');
+ try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;authMsg('Письмо для сброса отправлено. Открой его, вернись в игру и задай новый пароль кнопкой выше.')}
+ catch(e){authMsg('Не удалось отправить письмо: '+e.message)}
+};
+
 const lbEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function lbInit(){
  if(!db){$('lbStatus').textContent='Не удалось загрузить модуль рейтинга.';return}
