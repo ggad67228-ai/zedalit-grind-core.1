@@ -45,6 +45,7 @@
 (()=>{const KEY='zedalit-grind-core-save-v1',cooldown=600000;
 const SUPABASE_URL='https://rmmpoggjpuieplhdmqdj.supabase.co';
 const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
+const AUTH_REDIRECT='https://zedslit.floot.app';
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
 let lbSort='crystals',lbUser=null,lbBusy=false;
 const nickKey='zedalit-leaderboard-nickname';
@@ -64,7 +65,7 @@ $('authRegister').onclick=async()=>{
  if(!email||!email.includes('@'))return authMsg('Введи корректную почту.');
  if(password.length<8)return authMsg('Пароль должен содержать минимум 8 символов.');
  try{
-  const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+  const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:AUTH_REDIRECT}});
   if(error)throw error;
   if(data.session){lbUser=data.user;authMsg('Регистрация успешна! Аккаунт подключён.');await lbLoad()}
   else authMsg('Аккаунт создан. Проверь почту и подтверди адрес, затем войди с паролем.');
@@ -83,7 +84,7 @@ $('authReset').onclick=async()=>{
  const {email}=authFields();
  if(!email||!email.includes('@'))return authMsg('Сначала введи почту аккаунта.');
  try{
-  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:AUTH_REDIRECT});
   if(error)throw error;
   authMsg('Письмо для сброса отправлено. Перейди по ссылке из письма, затем задай новый пароль здесь.');
  }catch(e){authMsg('Не удалось отправить письмо: '+e.message)}
