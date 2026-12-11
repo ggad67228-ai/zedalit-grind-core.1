@@ -45,8 +45,8 @@
 (()=>{const KEY='zedalit-grind-core-save-v1',cooldown=600000;
 const SUPABASE_URL='https://rmmpoggjpuieplhdmqdj.supabase.co';
 const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
-const AUTH_REDIRECT='https://zedslit.floot.app';
-const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
+const AUTH_REDIRECT='com.zedalit.grindcore://auth-callback';
+const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);window.ZEDALIT_AUTH_CLIENT=db;
 let lbSort='crystals',lbUser=null,lbBusy=false;
 const nickKey='zedalit-leaderboard-nickname';
 
@@ -166,4 +166,4 @@ lbInit();
 setInterval(()=>{if(lbUser)lbPublish()},30000);
 let elapsed=Math.min(10800,Math.max(0,(Date.now()-(s.last||Date.now()))/1000));if(elapsed>2){let offline=passive()*elapsed*.5;if(offline>0){gain(offline);toast('Пока тебя не было, добыто '+fmt(offline)+' кристаллов.')}}save();render();setInterval(()=>{let n=passive();if(n>0){gain(n);save();render()}else render()},1000);
 })();
-</script></body></html>
+</script><script type="module" src="./auth-bridge.js"></script></body></html>
