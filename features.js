@@ -27,7 +27,7 @@ const tabPanels={};
 const tabHost=document.createElement('main');
 tabHost.className='zed-tab-host';
 const makePanel=(id)=>{const el=document.createElement('section');el.className='zed-panel';el.dataset.panel=id;tabPanels[id]=el;tabHost.appendChild(el);return el};
-const gamePanel=makePanel('game'),dailyPanel=makePanel('daily'),rankingPanel=makePanel('ranking'),promoPanel=makePanel('promo'),profilePanel=makePanel('profile');
+const gamePanel=makePanel('game'),dailyPanel=makePanel('daily'),rankingPanel=makePanel('ranking'),promoPanel=makePanel('promo'),profilePanel=makePanel('profile'),adminPanel=makePanel('admin');
 const page=document.querySelector('.wrap');
 const hero=document.querySelector('.hero');
 const grid=document.querySelector('.grid');
@@ -48,7 +48,7 @@ promoPanel.appendChild(promoCard);
 rankingPanel.append(leaderboardCard,seasonCard);
 profilePanel.append(accountCard,settingsCard);
 if(statsCard)profilePanel.appendChild(statsCard);
-adminTabPanel.appendChild(adminPanelCard);
+adminPanel.appendChild(adminPanelCard);
 const adminTabButton=tabBar.querySelector('[data-tab="admin"]');
 adminTabButton.hidden=true;
 const syncAdminTab=()=>{
@@ -57,7 +57,6 @@ const syncAdminTab=()=>{
  if(!allowed&&tabPanels.admin&&!tabPanels.admin.hidden)activateTab('profile');
 };
 new MutationObserver(syncAdminTab).observe(adminPanelCard,{attributes:true,attributeFilter:['hidden']});
-syncAdminTab();
 const footer=document.querySelector('.footer');
 const activateTab=(id)=>{
  Object.entries(tabPanels).forEach(([key,panel])=>panel.hidden=key!==id);
@@ -73,6 +72,7 @@ tabBar.addEventListener('click',event=>{
  const button=event.target.closest('[data-tab]');
  if(button)activateTab(button.dataset.tab);
 });
+syncAdminTab();
 const initialTab=localStorage.getItem('zedalit-active-tab');
 activateTab(tabPanels[initialTab]?initialTab:'game');
 const tabStyle=document.createElement('style');
