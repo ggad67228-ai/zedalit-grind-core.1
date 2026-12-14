@@ -71,6 +71,32 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Generate ZEDALIT launcher icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin imagemagick
+          RES="android/app/src/main/res"
+          mkdir -p "$RES/mipmap-mdpi" "$RES/mipmap-hdpi" "$RES/mipmap-xhdpi" "$RES/mipmap-xxhdpi" "$RES/mipmap-xxxhdpi" "$RES/mipmap-anydpi-v26" "$RES/drawable-nodpi" "$RES/values"
+          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $spec
+            rsvg-convert -w "$2" -h "$2" assets/zedalit-avatar.svg > "$RES/mipmap-$1/ic_launcher.png"
+            cp "$RES/mipmap-$1/ic_launcher.png" "$RES/mipmap-$1/ic_launcher_round.png"
+          done
+          rsvg-convert -w 360 -h 360 assets/zedalit-avatar.svg > /tmp/zedalit-icon.png
+          convert -size 432x432 xc:none /tmp/zedalit-canvas.png
+          convert /tmp/zedalit-icon.png -resize 360x360 /tmp/zedalit-icon-small.png
+          composite -gravity center /tmp/zedalit-icon-small.png /tmp/zedalit-canvas.png "$RES/drawable-nodpi/ic_launcher_foreground.png"
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+          cat > "$RES/values/ic_launcher_background.xml" <<'EOF'
+          <resources><color name="ic_launcher_background">#090912</color></resources>
+          EOF
+
       - name: Sync web app
         run: npx cap sync android
 
