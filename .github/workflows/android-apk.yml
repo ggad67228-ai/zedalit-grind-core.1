@@ -36,12 +36,33 @@ jobs:
           mkdir -p www/assets
           cp features.js www/features.js
           cp assets/zedalit-avatar.svg www/assets/zedalit-avatar.svg
+      - name: Validate web app scripts
+        run: npm test
+
 
       - name: Install Capacitor
         run: npm install
 
       - name: Generate Android project
         run: npx cap add android
+      - name: Set Android app version
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          p = Path('android/app/build.gradle')
+          s = p.read_text()
+          code = int(os.environ['GITHUB_RUN_NUMBER'])
+          s, n = re.subn(r'versionCode\s+\d+', f'versionCode {code}', s, count=1)
+          if n != 1:
+              raise SystemExit('versionCode not found in app/build.gradle')
+          s, n = re.subn(r'versionName\s+"[^"]+"', f'versionName "1.0.{code}"', s, count=1)
+          if n != 1:
+              raise SystemExit('versionName not found in app/build.gradle')
+          p.write_text(s)
+          print(f'Android version set to 1.0.{code} ({code})')
+          PY
+
 
       - name: Build auth deep-link bridge
         run: npx esbuild auth-bridge.js --bundle --format=esm --outfile=www/auth-bridge.js
