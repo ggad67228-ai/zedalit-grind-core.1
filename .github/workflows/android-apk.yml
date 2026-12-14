@@ -97,6 +97,23 @@ jobs:
           <resources><color name="ic_launcher_background">#090912</color></resources>
           EOF
 
+      - name: Set launcher icon in Android manifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          s, n1 = re.subn(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', s, count=1)
+          s, n2 = re.subn(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher_round"', s, count=1)
+          if n1 == 0:
+              s = s.replace('<application', '<application android:icon="@mipmap/ic_launcher"', 1)
+          if n2 == 0:
+              s = s.replace('<application', '<application android:roundIcon="@mipmap/ic_launcher_round"', 1)
+          p.write_text(s)
+          print('Launcher icon references configured')
+          PY
+
       - name: Sync web app
         run: npx cap sync android
 
