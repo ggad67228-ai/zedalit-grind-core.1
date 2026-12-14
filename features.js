@@ -7,6 +7,9 @@ const before=document.getElementById('leaderboard');
 before.insertAdjacentHTML('beforebegin',`
 <section class="card" id="dailyCard"><div class="label">КАЖДЫЙ ДЕНЬ</div><h2>📋 Ежедневные задания</h2><p class="muted">Выполняй задания и забирай кристаллы без регистрации. Прогресс хранится на этом устройстве.</p><div id="dailyTasks"></div><p class="result" id="dailyStatus">Ежедневные награды доступны без входа. Сохраняются на этом устройстве.</p></section>
 <section class="card" id="promoCard"><div class="label">БОНУСЫ</div><h2>🎟 Промокод</h2><p class="muted">Один код можно активировать только один раз на аккаунт.</p><div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="promoInput" maxlength="40" placeholder="Введи промокод"><button class="action" id="promoRedeem">Активировать</button></div><p class="result" id="promoStatus"></p></section>
+<section class="card" id="weeklyCard"><div class="label">НЕДЕЛЬНЫЙ ЧЕМПИОНАТ</div><h2>📆 Топ недели</h2><p class="muted" id="weeklyStatus">Загрузка рейтинга...</p><div id="weeklyRows"></div></section>
+<section class="card" id="profileStatsCard"><div class="label">МОЙ ПРОФИЛЬ</div><h2>👤 Статистика игрока</h2><div id="profileStats"><p class="muted">Войди в аккаунт, чтобы увидеть профиль.</p></div></section>
+<section class="card" id="achievementsCard"><div class="label">НАГРАДЫ</div><h2>🏅 Достижения</h2><div id="achievementRows"></div></section>
 <section class="card" id="seasonCard"><div class="label">СЕЗОННЫЙ РЕЙТИНГ</div><h2>🏅 Сезон ${new Date().toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><p class="muted">Сезон обновляется каждый месяц. Публикуй результат в глобальном рейтинге, чтобы попасть сюда.</p><p class="muted" id="seasonStatus">Загрузка сезона...</p><div id="seasonRows"></div></section>
 <section class="card" id="settingsCard"><div class="label">ОФОРМЛЕНИЕ</div><h2>🎨 Темы интерфейса</h2><p class="muted">Выбери оформление игры. Настройка сохраняется на этом устройстве.</p><select class="input" id="themeSelect" style="margin-top:10px"><option value="void">Космос</option><option value="ice">Лёд</option><option value="ember">Янтарь</option><option value="mint">Мята</option></select><p class="muted" id="cloudStatus">Облачное сохранение: ожидает входа в аккаунт.</p></section>
 `);
@@ -42,11 +45,14 @@ const statsCard=Array.from(rightColumn.children).find(el=>el.textContent.include
 const dailyCard=document.getElementById('dailyCard');
 const promoCard=document.getElementById('promoCard');
 const seasonCard=document.getElementById('seasonCard');
+const weeklyCard=document.getElementById('weeklyCard');
+const profileStatsCard=document.getElementById('profileStatsCard');
+const achievementsCard=document.getElementById('achievementsCard');
 const settingsCard=document.getElementById('settingsCard');
 dailyPanel.appendChild(dailyCard);
 promoPanel.appendChild(promoCard);
-rankingPanel.append(leaderboardCard,seasonCard);
-profilePanel.append(accountCard,settingsCard);
+rankingPanel.append(leaderboardCard,weeklyCard,seasonCard);
+profilePanel.append(accountCard,profileStatsCard,achievementsCard,settingsCard);
 if(statsCard)profilePanel.appendChild(statsCard);
 adminPanel.appendChild(adminPanelCard);
 const adminTabButton=tabBar.querySelector('[data-tab="admin"]');
@@ -101,6 +107,7 @@ document.head.appendChild(style);
 const $=id=>document.getElementById(id);
 const fmt=n=>Math.floor(Number(n)||0).toLocaleString('ru-RU');
 const seasonKey=()=>new Date().toISOString().slice(0,7);
+const weekKey=()=>{const d=new Date();const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);return d.toISOString().slice(0,10)};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function daily(){
  const s=api.getState();
@@ -135,6 +142,34 @@ events.on('earn',n=>{daily().earned+=Math.max(0,Math.floor(Number(n)||0));render
 events.on('buy',()=>{daily().buys++;renderDaily()});
 renderDaily();
 
+
+function statsUpgradeCount(s){return Object.values(s.levels||{}).reduce((a,b)=>a+(Number(b)||0),0)}
+function renderProfile(){
+ const user=api.getUser(),s=api.getState();
+ const nickname=user?.user_metadata?.nickname||localStorage.getItem('zedalit-leaderboard-nickname')||'Игрок';
+ const stats=[['💎 Кристаллы',fmt(s.crystals)],['⭐ Уровень',fmt(api.level())],['✨ Всего заработано',fmt(s.earned)],['🖱 Кликов',fmt(s.clicks)],['🔄 Перерождений',fmt(s.rebirths)],['⚙ Улучшений',fmt(statsUpgradeCount(s))]];
+ $('profileStats').innerHTML='<div class="item"><b>'+escapeHtml(nickname)+'</b><small>'+(user?'Аккаунт подключён':'Гостевой профиль · данные на устройстве')+'</small>'+stats.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div>';
+ const achievements=[['Первый шаг','Сделай первый клик',s.clicks>=1],['Кликер','Сделай 100 кликов',s.clicks>=100],['Мастер кликов','Сделай 1 000 кликов',s.clicks>=1000],['Первая тысяча','Заработай 1 000 кристаллов',s.earned>=1000],['Энергетический магнат','Заработай 10 000 кристаллов',s.earned>=10000],['Инженер','Купи 5 улучшений',statsUpgradeCount(s)>=5],['Новая жизнь','Сделай первое перерождение',s.rebirths>=1]];
+ $('achievementRows').innerHTML=achievements.map(a=>'<div class="row item" style="margin-top:7px"><span><b>'+a[0]+'</b><small>'+a[1]+'</small></span><b>'+(a[2]?'✅':'🔒')+'</b></div>').join('');
+}
+async function loadWeekly(){
+ if(!db)return;
+ $('weeklyStatus').textContent='Неделя с '+weekKey()+' · загружаем...';
+ try{const {data,error}=await db.from('weekly_scores').select('nickname,crystals,level,rebirths').eq('week_key',weekKey()).order('crystals',{ascending:false}).limit(100);if(error)throw error;
+ $('weeklyRows').innerHTML=data?.length?data.map((p,i)=>'<div class="row" style="padding:10px 4px;border-bottom:1px solid #ffffff12"><span>#'+(i+1)+'</span><b style="flex:1;text-align:left;color:#f5f1ff">'+escapeHtml(p.nickname)+'</b><span>💎 '+fmt(p.crystals)+'</span></div>').join(''):'<p class="muted">На этой неделе результатов пока нет.</p>';
+ $('weeklyStatus').textContent='Неделя с '+weekKey()+' · топ 100';
+ }catch(e){$('weeklyStatus').textContent='Не удалось загрузить топ недели: '+e.message}
+}
+let weeklyPublishAt=0;
+async function publishWeekly(){
+ const user=api.getUser();if(!user||!db)return;const now=Date.now();if(now-weeklyPublishAt<20000)return;weeklyPublishAt=now;
+ const s=api.getState(),nickname=user.user_metadata?.nickname||localStorage.getItem('zedalit-leaderboard-nickname')||'Player';
+ try{const {error}=await db.from('weekly_scores').upsert({week_key:weekKey(),user_id:user.id,nickname,crystals:Math.floor(s.crystals),level:api.level(),rebirths:s.rebirths,updated_at:new Date().toISOString()},{onConflict:'week_key,user_id'});if(error)throw error;await loadWeekly()}
+ catch(e){$('weeklyStatus').textContent='Не удалось обновить результат: '+e.message}
+}
+let presenceTimer=null;
+async function sendPresence(){if(!api.getUser()||!db)return;try{const {error}=await db.rpc('record_app_presence');if(error)throw error}catch(e){console.warn('Presence update failed:',e.message||e)}}
+
 let cloudTimer=null,cloudBusy=false;
 async function cloudSave(){
  const user=api.getUser();
@@ -167,10 +202,11 @@ async function cloudLoad(){
   }else{await cloudSave()}
  }catch(e){$('cloudStatus').textContent='Не удалось синхронизировать: '+e.message}
 }
-events.on('save',scheduleCloudSave);
+events.on('save',()=>{scheduleCloudSave();renderProfile();publishWeekly()});
+events.on('click',renderProfile);events.on('earn',renderProfile);events.on('buy',renderProfile);
 events.on('auth',({user})=>{
- if(user){cloudLoad();$('dailyStatus').textContent='Аккаунт подключён — награды доступны.';loadSeason()}
- else {$('cloudStatus').textContent='Облачное сохранение: войди в аккаунт.';$('dailyStatus').textContent='Бонусы доступны без входа. Локальный прогресс хранится на этом устройстве.'}
+ if(user){cloudLoad();$('dailyStatus').textContent='Аккаунт подключён — награды доступны.';loadSeason();sendPresence();loadWeekly();renderProfile();if(presenceTimer)clearInterval(presenceTimer);presenceTimer=setInterval(sendPresence,60000)}
+ else {if(presenceTimer)clearInterval(presenceTimer);presenceTimer=null;$('cloudStatus').textContent='Облачное сохранение: войди в аккаунт.';$('dailyStatus').textContent='Бонусы доступны без входа. Локальный прогресс хранится на этом устройстве.';renderProfile()}
 });
 // The inline auth bootstrap may finish before this deferred script subscribes.
 // Restore the session again after all feature listeners are registered.
@@ -230,6 +266,7 @@ async function publishSeason(){
  }catch(e){$('seasonStatus').textContent='Не удалось обновить сезон: '+e.message}
 }
 events.on('publish',publishSeason);
+events.on('publish',publishWeekly);
 $('themeSelect').value=localStorage.getItem('zedalit-theme')||'void';
 document.body.dataset.theme=$('themeSelect').value;
 $('themeSelect').onchange=()=>{
