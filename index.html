@@ -134,6 +134,8 @@ function setupAdminPanel(){
 };
 async function checkCurrentBan(){
  if(!lbUser||!db)return false;
+ accountBanned=false;
+ $('mine').disabled=false;$('challenge').disabled=false;
  try{
   const {data,error}=await db.rpc('get_my_ban_status');if(error)throw error;
   const ban=Array.isArray(data)?data[0]:data;
@@ -171,7 +173,7 @@ db.auth.getSession().then(({data,error})=>{
 $('authRegister').onclick=async()=>{
  const {email,password}=authFields();
  const nickname=$('authNickname').value.trim();
- if(!/^[\\p{L}\\p{N}_ -]{2,16}$/u.test(nickname))return authMsg('Ник: 2–16 символов, буквы, цифры, пробел, _ или -.');
+ if(!/^[\p{L}\p{N}_ -]{2,16}$/u.test(nickname))return authMsg('Ник: 2–16 символов, буквы, цифры, пробел, _ или -.');
  if(!email||!email.includes('@'))return authMsg('Введи корректную почту.');
  if(password.length<8)return authMsg('Пароль должен содержать минимум 8 символов.');
  try{
