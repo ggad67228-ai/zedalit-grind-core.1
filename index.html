@@ -91,7 +91,7 @@ function setupAdminPanel(){
     throw error;
    }
    panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=false);status.textContent='Администратор подтверждён · игроков: '+(data?.length||0);refreshPromos();
-   list.innerHTML=(data||[]).map(p=>'<article class="item" style="margin-top:8px"><b>'+esc(p.nickname||'(без ника)')+'</b><small>ID: '+esc(p.user_id)+'</small><div class="row"><span>💎 '+Number(p.crystals||0).toLocaleString('ru-RU')+' · ур. '+Number(p.level||1)+'</span><span>'+(p.banned?'🔴 Заблокирован':'🟢 Активен')+'</span></div>'+(p.banned?'<small>Причина: '+esc(p.ban_reason||'—')+' · до: '+(p.ban_expires_at?new Date(p.ban_expires_at).toLocaleString('ru-RU'):'навсегда')+'</small><button class="action secondary full" data-unban="'+esc(p.user_id)+'">Снять бан</button>':'<button class="action secondary full" data-target="'+esc(p.user_id)+'">Выбрать игрока</button>')+'</article>').join('')||'<p class="muted">Игроков пока нет.</p>';
+   list.innerHTML=(data||[]).map(p=>'<article class="item" style="margin-top:8px"><b>'+esc(p.nickname||'(без ника)')+'</b><small>ID: '+esc(p.user_id)+'</small><div class="row"><span>💎 '+Number(p.crystals||0).toLocaleString('ru-RU')+' · ур. '+Number(p.level||1)+'</span><span>'+(p.banned?'🔴 Заблокирован':'🟢 Активен')+'</span></div><div class="row"><span>🚪 Заходов в приложение</span><b>'+Number(p.visit_count||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>📅 Последний вход</span><b>'+(p.last_seen_at?new Date(p.last_seen_at).toLocaleString('ru-RU'):'—')+'</b></div><div class="row"><span>✨ Всего заработано</span><b>'+Number(p.earned||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>🖱 Кликов · улучшений</span><b>'+Number(p.clicks||0).toLocaleString('ru-RU')+' · '+Number(p.upgrades||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>🏆 Лучший баланс · перерождения</span><b>'+Number(p.best||0).toLocaleString('ru-RU')+' · '+Number(p.rebirths||0).toLocaleString('ru-RU')+'</b></div>'+(p.banned?'<small>Причина: '+esc(p.ban_reason||'—')+' · до: '+(p.ban_expires_at?new Date(p.ban_expires_at).toLocaleString('ru-RU'):'навсегда')+'</small><button class="action secondary full" data-unban="'+esc(p.user_id)+'">Снять бан</button>':'<button class="action secondary full" data-target="'+esc(p.user_id)+'">Выбрать игрока</button>')+'</article>').join('')||'<p class="muted">Игроков пока нет.</p>';
   }catch(e){panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=true);status.textContent='Не удалось проверить права администратора: '+(e.message||'неизвестная ошибка');console.error('ZEDALIT admin check failed',e)}
  };
  $('adminDuration').onchange=()=>{$('adminCustomMinutes').hidden=$('adminDuration').value!=='custom'};
@@ -151,11 +151,20 @@ async function checkCurrentBan(){
 }
 function setupAuthUI(){
 async function authMsg(message){$('authStatus').textContent=message}
+let visitRecordedFor=null;
+async function recordAppVisit(user){
+ if(!user||visitRecordedFor===user.id)return;
+ visitRecordedFor=user.id;
+ try{const {error}=await db.rpc('record_app_visit');if(error)throw error;}
+ catch(e){visitRecordedFor=null;console.warn('Could not record app visit:',e.message||e)}
+}
 function setAuthView(user){const signedIn=!!user;['authNickname','authEmail','authPassword','authRegister','authLogin','authReset','authSetPass'].forEach(id=>{$(id).hidden=signedIn});$('authLogout').hidden=!signedIn;if(signedIn){$('authNickname').value='';$('authEmail').value=user.email||'';$('authPassword').value='';$('authStatus').textContent='Вход выполнен: '+(user.user_metadata?.nickname||user.email||'аккаунт')+'. Аккаунт подключён.';}else{$('authStatus').textContent='Создай аккаунт по почте и паролю или войди в существующий.';}}
 function authFields(){return {email:$('authEmail').value.trim(),password:$('authPassword').value}}
 if(!db){authMsg('Не удалось подключиться к сервису аккаунтов.');return}
 db.auth.onAuthStateChange((event,session)=>{
   lbUser=session?.user&&!session.user.is_anonymous?session.user:null;
+  if(lbUser)recordAppVisit(lbUser);
+  else if(event==='SIGNED_OUT')visitRecordedFor=null;
   if(event==='PASSWORD_RECOVERY')authMsg('Ссылка подтверждена. Введи новый пароль и нажми «Новый пароль».');
   else if(event==='SIGNED_IN'&&lbUser)authMsg('Вход выполнен. Твой аккаунт подключён.');
   else if(event==='SIGNED_OUT')authMsg('Ты вышел из аккаунта. Войди или зарегистрируйся.');
@@ -171,6 +180,7 @@ db.auth.getSession().then(({data,error})=>{
   if(error){console.warn('Session restore failed',error);return}
   const user=data?.session?.user;
   lbUser=user&&!user.is_anonymous?user:null;
+  if(lbUser)recordAppVisit(lbUser);
   emit('auth',{user:lbUser,event:'SESSION_RESTORE'});
   setAuthView(lbUser);
   if(lbUser){window.ZEDALIT_ADMIN_REFRESH?.();}
