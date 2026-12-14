@@ -67,7 +67,7 @@
 </div></div><div class="footer">ZEDALIT GRIND CORE · Аккаунт и рейтинг подключаются через Supabase</div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-(()=>{const KEY='zedalit-grind-core-save-v1',cooldown=600000;
+(()=>{const $=id=>document.getElementById(id);const KEY='zedalit-grind-core-save-v1',cooldown=600000;
 const SUPABASE_URL='https://rmmpoggjpuieplhdmqdj.supabase.co';
 const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
 const AUTH_REDIRECT='com.zedalit.grindcore://auth-callback';
@@ -274,7 +274,7 @@ async function lbLoad(){
 const defs=[{id:'pick',name:'Плазменная кирка',icon:'⚒',desc:'+1 кристалл за клик',base:25,growth:1.55},{id:'drill',name:'Авто-бур',icon:'⛏',desc:'+1 кристалл в секунду',base:80,growth:1.62},{id:'boost',name:'Усилитель ядра',icon:'✧',desc:'+15% ко всей добыче',base:180,growth:1.8},{id:'crit',name:'Критический импульс',icon:'ϟ',desc:'+2% к крит. шансу',base:250,growth:1.9},{id:'reactor',name:'Вторичный реактор',icon:'⚙',desc:'+2 кристалла в секунду',base:450,growth:1.72},{id:'quantum',name:'Квантовый модуль',icon:'✦',desc:'+20% ко всей добыче',base:700,growth:1.9},{id:'echo',name:'Эхо-матрица',icon:'◈',desc:'+1 кристалл за клик',base:950,growth:1.85}];
 const fresh=()=>({crystals:0,earned:0,best:0,clicks:0,rebirths:0,levels:{},nextChallenge:0,last:Date.now(),mult:1});
 let s;try{s={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')};s.levels=s.levels||{}}catch{s=fresh()}
-const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('ru-RU'),lvl=id=>s.levels[id]||0,cost=d=>Math.floor(d.base*Math.pow(d.growth,lvl(d.id))),total=()=>Object.values(s.levels).reduce((a,b)=>a+b,0),power=()=> (1+lvl('pick')+lvl('echo'))*s.mult*(1+lvl('boost')*.15)*(1+lvl('quantum')*.2),passive=()=>(lvl('drill')+lvl('reactor')*2)*s.mult*(1+lvl('boost')*.15)*(1+lvl('quantum')*.2),crit=()=>Math.min(.5,.05+lvl('crit')*.02),xp=()=>s.earned,level=()=>Math.floor(Math.sqrt(xp()/100))+1,goal=()=>level()*level()*100;
+const fmt=n=>Math.floor(n).toLocaleString('ru-RU'),lvl=id=>s.levels[id]||0,cost=d=>Math.floor(d.base*Math.pow(d.growth,lvl(d.id))),total=()=>Object.values(s.levels).reduce((a,b)=>a+b,0),power=()=> (1+lvl('pick')+lvl('echo'))*s.mult*(1+lvl('boost')*.15)*(1+lvl('quantum')*.2),passive=()=>(lvl('drill')+lvl('reactor')*2)*s.mult*(1+lvl('boost')*.15)*(1+lvl('quantum')*.2),crit=()=>Math.min(.5,.05+lvl('crit')*.02),xp=()=>s.earned,level=()=>Math.floor(Math.sqrt(xp()/100))+1,goal=()=>level()*level()*100;
 window.ZEDALIT_API={db,getState:()=>s,getUser:()=>lbUser,level,save,render,gain,loadSave(data){s={...fresh(),...(data||{})};s.levels=s.levels||{};save();render()},addCrystals(n){gain(n);save();render()},publish:lbPublish};
 setupAuthUI();
 setupAdminPanel();
