@@ -122,7 +122,7 @@ async function lbInit(){
    $('leaderRows').innerHTML='<p class="muted">Войди в аккаунт, чтобы открыть глобальный рейтинг.</p>';
    return;
   }
-  lbUser=session.user;$('lbStatus').textContent='Аккаунт подключён. Задай ник и нажми «В рейтинг».';
+  lbUser=session.user;emit('auth',{user:lbUser,event:'INITIAL_SESSION'});$('lbStatus').textContent='Аккаунт подключён. Задай ник и нажми «В рейтинг».';
   await lbLoad();
  }catch(e){$('lbStatus').textContent='Не удалось проверить аккаунт: '+(e.message||'ошибка')}
 }
