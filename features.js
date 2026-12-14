@@ -51,6 +51,13 @@ if(statsCard)profilePanel.appendChild(statsCard);
 adminTabPanel.appendChild(adminPanelCard);
 const adminTabButton=tabBar.querySelector('[data-tab="admin"]');
 adminTabButton.hidden=true;
+const syncAdminTab=()=>{
+ const allowed=!adminPanelCard.hidden;
+ adminTabButton.hidden=!allowed;
+ if(!allowed&&tabPanels.admin&&!tabPanels.admin.hidden)activateTab('profile');
+};
+new MutationObserver(syncAdminTab).observe(adminPanelCard,{attributes:true,attributeFilter:['hidden']});
+syncAdminTab();
 const footer=document.querySelector('.footer');
 const activateTab=(id)=>{
  Object.entries(tabPanels).forEach(([key,panel])=>panel.hidden=key!==id);
