@@ -2,10 +2,12 @@
   "name": "zedalit-grind-core",
   "version": "1.0.0",
   "private": true,
-  "description": "ZEDALIT Grind Core Android wrapper",
+  "description": "ZEDALIT Grind Core Android and Windows desktop app",
   "scripts": {
     "android:sync": "cap sync android",
-    "test": "node scripts/validate-web.js"
+    "test": "node scripts/validate-web.js",
+    "desktop:dev": "electron .",
+    "desktop:build": "electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
@@ -14,6 +16,40 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "main": "desktop/main.cjs",
+  "build": {
+    "appId": "com.zedalit.grindcore",
+    "productName": "ZEDALIT",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "features.js",
+      "assets/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ZEDALIT-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }
