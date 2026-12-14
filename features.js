@@ -5,6 +5,10 @@ if(!api||!events)return;
 const db=api.db;
 const before=document.getElementById('leaderboard');
 before.insertAdjacentHTML('beforebegin',`
+<section class="card" id="globalNoticeCard"><div class="label">СООБЩЕНИЯ СЕРВЕРА</div><h2>📢 Новости ZEDALIT</h2><div id="globalNotices"><p class="muted">Загрузка объявлений...</p></div></section>
+<section class="card" id="globalEventCard"><div class="label">ГЛОБАЛЬНОЕ СОБЫТИЕ</div><h2>🌍 Событие для всех</h2><div id="globalEventInfo"><p class="muted">Проверяем активные события...</p></div></section>
+<section class="card" id="updateCard" hidden><div class="label">ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ</div><h2>⬆️ Доступна новая версия</h2><p id="updateNotes" class="muted"></p><a id="updateLink" class="action" href="#" target="_blank" rel="noopener">Скачать обновление</a></section>
+<section class="card" id="dailyLoginCard"><div class="label">БОНУС ЗА ВХОД</div><h2>🎁 Ежедневная награда</h2><p class="muted">Раз в день получай 250 кристаллов за вход в аккаунт.</p><button class="action full" id="dailyLoginClaim">Забрать +250 ◆</button><p class="result" id="dailyLoginStatus"></p></section>
 <section class="card" id="dailyCard"><div class="label">КАЖДЫЙ ДЕНЬ</div><h2>📋 Ежедневные задания</h2><p class="muted">Выполняй задания и забирай кристаллы без регистрации. Прогресс хранится на этом устройстве.</p><div id="dailyTasks"></div><p class="result" id="dailyStatus">Ежедневные награды доступны без входа. Сохраняются на этом устройстве.</p></section>
 <section class="card" id="promoCard"><div class="label">БОНУСЫ</div><h2>🎟 Промокод</h2><p class="muted">Один код можно активировать только один раз на аккаунт.</p><div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="promoInput" maxlength="40" placeholder="Введи промокод"><button class="action" id="promoRedeem">Активировать</button></div><p class="result" id="promoStatus"></p></section>
 <section class="card" id="weeklyCard"><div class="label">НЕДЕЛЬНЫЙ ЧЕМПИОНАТ</div><h2>📆 Топ недели</h2><p class="muted" id="weeklyStatus">Загрузка рейтинга...</p><div id="weeklyRows"></div></section>
@@ -47,12 +51,20 @@ const promoCard=document.getElementById('promoCard');
 const seasonCard=document.getElementById('seasonCard');
 const weeklyCard=document.getElementById('weeklyCard');
 const profileStatsCard=document.getElementById('profileStatsCard');
+const globalNoticeCard=document.getElementById('globalNoticeCard');
+const globalEventCard=document.getElementById('globalEventCard');
+const dailyLoginCard=document.getElementById('dailyLoginCard');
+const updateCard=document.getElementById('updateCard');
+const historyCard=document.createElement('section');
+historyCard.className='card';historyCard.id='historyCard';
+historyCard.innerHTML='<div class="label">АКТИВНОСТЬ</div><h2>🧾 История действий</h2><div id="historyRows"></div>';
+
 const achievementsCard=document.getElementById('achievementsCard');
 const settingsCard=document.getElementById('settingsCard');
-dailyPanel.appendChild(dailyCard);
+dailyPanel.append(dailyLoginCard,dailyCard);
 promoPanel.appendChild(promoCard);
-rankingPanel.append(leaderboardCard,weeklyCard,seasonCard);
-profilePanel.append(accountCard,profileStatsCard,achievementsCard,settingsCard);
+rankingPanel.append(globalNoticeCard,globalEventCard,leaderboardCard,weeklyCard,seasonCard);
+profilePanel.append(accountCard,profileStatsCard,achievementsCard,historyCard,settingsCard);
 if(statsCard)profilePanel.appendChild(statsCard);
 adminPanel.appendChild(adminPanelCard);
 const adminTabButton=tabBar.querySelector('[data-tab="admin"]');
@@ -282,6 +294,82 @@ async function publishSeason(){
 }
 events.on('publish',publishSeason);
 events.on('publish',publishWeekly);
+
+const APP_VERSION_CODE=57;
+const historyKey='zedalit-action-history';
+function addHistory(label,detail){
+ const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');
+ rows.unshift({label,detail:String(detail||''),at:new Date().toISOString()});
+ localStorage.setItem(historyKey,JSON.stringify(rows.slice(0,40)));
+ renderHistory();
+}
+function renderHistory(){
+ const rows=JSON.parse(localStorage.getItem(historyKey)||'[]');
+ $('historyRows').innerHTML=rows.length?rows.map(x=>'<div class="row item" style="margin-top:7px"><span><b>'+escapeHtml(x.label)+'</b><small>'+escapeHtml(x.detail)+'</small></span><small>'+new Date(x.at).toLocaleString('ru-RU')+'</small></div>').join(''):'<p class="muted">История пока пустая. Действия будут появляться здесь.</p>';
+}
+events.on('click',()=>addHistory('Клик по ядру','Получение кристаллов'));
+events.on('buy',id=>addHistory('Покупка улучшения',String(id)));
+events.on('earn',n=>addHistory('Получены кристаллы','+'+fmt(n)));
+events.on('auth',({user})=>{if(user)addHistory('Вход в аккаунт',user.user_metadata?.nickname||user.email||'Аккаунт')});
+function renderAccountLevel(){
+ const s=api.getState(),level=Math.floor(Math.sqrt(Math.max(0,Number(s.clicks||0)+Number(s.earned||0))/250))+1;
+ const box=document.getElementById('accountLevelBadge');
+ if(box)box.textContent='Уровень аккаунта '+level;
+}
+function addAccountLevelBadge(){
+ const box=document.createElement('div');box.id='accountLevelBadge';box.className='muted';box.style.marginTop='8px';
+ $('profileStats').prepend(box);renderAccountLevel();
+}
+async function loadGlobalContent(){
+ if(!db)return;
+ try{
+  const {data,error}=await db.from('app_announcements').select('title,body,created_at').eq('active',true).order('created_at',{ascending:false}).limit(8);
+  if(error)throw error;
+  $('globalNotices').innerHTML=data?.length?data.map(n=>'<article class="item" style="margin-top:8px"><b>'+escapeHtml(n.title)+'</b><small>'+escapeHtml(n.body)+'</small></article>').join():'<p class="muted">Новых объявлений нет.</p>';
+ }catch(e){$('globalNotices').textContent='Не удалось загрузить новости: '+e.message}
+ try{
+  const {data,error}=await db.from('global_game_event').select('*').eq('id',1).maybeSingle();
+  if(error)throw error;
+  const active=data?.active&&data.ends_at&&new Date(data.ends_at).getTime()>Date.now();
+  window.ZEDALIT_GLOBAL_MULTIPLIER=active?Number(data.multiplier):1;
+  $('globalEventInfo').innerHTML=active?'<b>'+escapeHtml(data.title)+'</b><p class="muted">Множитель добычи ×'+Number(data.multiplier).toFixed(2)+' · до '+new Date(data.ends_at).toLocaleString('ru-RU')+'</p>':'<p class="muted">Сейчас нет активных событий.</p>';
+ }catch(e){window.ZEDALIT_GLOBAL_MULTIPLIER=1;$('globalEventInfo').textContent='Не удалось загрузить событие: '+e.message}
+ try{
+  const {data,error}=await db.from('app_release').select('*').eq('id',1).maybeSingle();
+  if(error)throw error;
+  if(data&&Number(data.version_code)>APP_VERSION_CODE&&/^https:\/\//.test(data.download_url||'')){
+   updateCard.hidden=false;$('updateNotes').textContent='Версия '+data.version_name+'. '+(data.notes||'');
+   $('updateLink').href=data.download_url;
+   const forced=Number(data.min_version_code)>APP_VERSION_CODE;
+   $('updateCard').querySelector('h2').textContent=forced?'⚠️ Требуется обновление':'⬆️ Доступна новая версия';
+   $('updateCard').querySelector('.muted').textContent=(forced?'Для продолжения нужна новая версия. ':'')+'Версия '+data.version_name+'. '+(data.notes||'');
+  }
+ }catch(e){console.warn('Update check failed',e)}
+}
+$('dailyLoginClaim').onclick=async()=>{
+ if(!api.getUser()){$('dailyLoginStatus').textContent='Сначала войди в аккаунт.';return}
+ $('dailyLoginClaim').disabled=true;
+ try{
+  const {data,error}=await db.rpc('claim_daily_login');if(error)throw error;
+  api.addCrystals(Number(data)||250);api.publish();
+  $('dailyLoginStatus').textContent='Получено +'+fmt(data)+' кристаллов!';addHistory('Ежедневный бонус','+'+fmt(data)+' кристаллов');
+ }catch(e){$('dailyLoginStatus').textContent=e.message||'Не удалось получить бонус.'}
+ finally{$('dailyLoginClaim').disabled=false}
+};
+function addAdminGlobalTools(){
+ const host=document.getElementById('adminPanel');
+ if(!host||document.getElementById('adminGlobalTools'))return;
+ const box=document.createElement('section');box.className='card';box.id='adminGlobalTools';
+ box.innerHTML='<h2>🌐 Глобальное управление</h2><h3>Объявление всем игрокам</h3><input class="input" id="noticeTitle" maxlength="80" placeholder="Заголовок"><textarea class="input" id="noticeBody" maxlength="500" placeholder="Текст объявления"></textarea><button class="action full" id="noticeSend">Опубликовать объявление</button><h3>Глобальное событие</h3><input class="input" id="eventTitle" maxlength="80" placeholder="Название события"><div class="row"><input class="input" id="eventMultiplier" type="number" min="1" max="10" step=".5" value="2" aria-label="Множитель"><input class="input" id="eventMinutes" type="number" min="1" max="10080" value="60" aria-label="Длительность в минутах"></div><button class="action full" id="eventStart">Запустить событие</button><h3>Глобальное обновление</h3><input class="input" id="releaseCode" type="number" min="1" value="58" placeholder="Номер версии"><input class="input" id="releaseName" maxlength="30" value="1.1" placeholder="Название версии"><input class="input" id="releaseMin" type="number" min="1" value="57" placeholder="Минимальная версия"><input class="input" id="releaseUrl" type="url" placeholder="Постоянная HTTPS-ссылка на APK"><textarea class="input" id="releaseNotes" maxlength="500" placeholder="Что нового"></textarea><button class="action full" id="releaseSave">Опубликовать обновление</button><p class="muted" id="globalAdminStatus">Ссылку на APK нужно брать из постоянного публичного релиза, не из временного GitHub Actions.</p>';
+ host.appendChild(box);
+ $('noticeSend').onclick=async()=>{try{const {error}=await db.rpc('admin_create_announcement',{p_title:$('noticeTitle').value,p_body:$('noticeBody').value});if(error)throw error;$('globalAdminStatus').textContent='Объявление опубликовано.';$('noticeTitle').value='';$('noticeBody').value='';await loadGlobalContent()}catch(e){$('globalAdminStatus').textContent='Ошибка: '+e.message}};
+ $('eventStart').onclick=async()=>{try{const {error}=await db.rpc('admin_set_global_event',{p_title:$('eventTitle').value,p_multiplier:Number($('eventMultiplier').value),p_minutes:Number($('eventMinutes').value),p_active:true});if(error)throw error;$('globalAdminStatus').textContent='Глобальное событие запущено.';await loadGlobalContent()}catch(e){$('globalAdminStatus').textContent='Ошибка: '+e.message}};
+ $('releaseSave').onclick=async()=>{try{const {error}=await db.rpc('admin_set_app_release',{p_version_code:Number($('releaseCode').value),p_version_name:$('releaseName').value,p_min_version_code:Number($('releaseMin').value),p_download_url:$('releaseUrl').value.trim(),p_notes:$('releaseNotes').value});if(error)throw error;$('globalAdminStatus').textContent='Настройки обновления сохранены.';await loadGlobalContent()}catch(e){$('globalAdminStatus').textContent='Ошибка: '+e.message}};
+}
+addAdminGlobalTools();
+loadGlobalContent();renderHistory();addAccountLevelBadge();
+events.on('save',renderAccountLevel);
+
 $('themeSelect').value=localStorage.getItem('zedalit-theme')||'void';
 document.body.dataset.theme=$('themeSelect').value;
 $('themeSelect').onchange=()=>{
