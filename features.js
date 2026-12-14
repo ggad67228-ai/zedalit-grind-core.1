@@ -174,7 +174,7 @@ events.on('auth',({user})=>{
 });
 // The inline auth bootstrap may finish before this deferred script subscribes.
 // Restore the session again after all feature listeners are registered.
-db.auth.getSession().then(({data,error})=>{
+window.ZEDALIT_AUTH_CLIENT?.auth.getSession().then(({data,error})=>{
  if(error){console.warn('ZEDALIT feature session restore failed',error);return}
  const sessionUser=data?.session?.user;
  const user=sessionUser&&!sessionUser.is_anonymous?sessionUser:null;
