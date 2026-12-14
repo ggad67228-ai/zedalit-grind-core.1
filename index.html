@@ -188,7 +188,7 @@ $('authRegister').onclick=async()=>{
   localStorage.setItem(nickKey,nickname);
   $('lbNick').value=nickname;
   if(data.session){
-   lbUser=data.user;
+   lbUser=data.user;setAuthView(lbUser);window.ZEDALIT_ADMIN_REFRESH?.();
    const {error:profileError}=await db.from('players').upsert({user_id:lbUser.id,nickname,crystals:Math.floor(s.crystals),level:level(),rebirths:s.rebirths,updated_at:new Date().toISOString()},{onConflict:'user_id',ignoreDuplicates:true});
    if(profileError)console.warn('Profile creation failed:',profileError);
    authMsg('Регистрация успешна! Ник сохранён.');
