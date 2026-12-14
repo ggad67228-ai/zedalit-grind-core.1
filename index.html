@@ -292,8 +292,8 @@ function mineClick(event){
  if(event&&!event.isTrusted)return;
  if(now<antiBlockedUntil){$('antiStatus').textContent='🛡 Слишком частые нажатия. Подожди секунду.';return}
  while(mineTimes.length&&now-mineTimes[0]>1000)mineTimes.shift();
- const tooFast=lastMineAt>0&&now-lastMineAt<55;
- const tooMany=mineTimes.length>=12;
+ const tooFast=lastMineAt>0&&now-lastMineAt<40;
+ const tooMany=mineTimes.length>=18;
  if(tooFast||tooMany){
   antiStrikes++;
   $('antiStatus').textContent='🛡 Подозрительно частые нажатия ('+antiStrikes+'/3). Награда не начислена.';
