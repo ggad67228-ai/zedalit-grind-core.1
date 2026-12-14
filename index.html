@@ -61,7 +61,7 @@ const SUPABASE_URL='https://rmmpoggjpuieplhdmqdj.supabase.co';
 const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
 const AUTH_REDIRECT='com.zedalit.grindcore://auth-callback';
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);window.ZEDALIT_AUTH_CLIENT=db;
-let lbSort='crystals',lbUser=null,lbBusy=false,challengeState=null;
+let lbSort='crystals',lbUser=null,lbBusy=false,challengeState=null,accountBanned=false;
 const eventListeners={};
 const emit=(name,payload)=>{(eventListeners[name]||[]).forEach(fn=>{try{fn(payload)}catch(e){console.error(e)}})};
 window.ZEDALIT_EVENTS={on(name,fn){(eventListeners[name]||(eventListeners[name]=[])).push(fn)},emit};
@@ -109,7 +109,7 @@ async function checkCurrentBan(){
   if(ban?.banned){
    const until=ban.expires_at?' до '+new Date(ban.expires_at).toLocaleString('ru-RU'):' навсегда';
    $('authStatus').textContent='Аккаунт заблокирован'+until+'. Причина: '+(ban.reason||'не указана');
-   $('mine').disabled=true;$('challenge').disabled=true;
+   accountBanned=true;$('mine').disabled=true;$('challenge').disabled=true;
    return true;
   }
  }catch(e){console.warn('Ban status check failed',e)}
@@ -126,7 +126,7 @@ db.auth.onAuthStateChange((event,session)=>{
   else if(event==='SIGNED_OUT')authMsg('Ты вышел из аккаунта. Войди или зарегистрируйся.');
   emit('auth',{user:lbUser,event});
   if(lbUser)checkCurrentBan().then(banned=>{if(banned)db.auth.signOut()});
-  else {$('mine').disabled=false;$('challenge').disabled=false}
+  else {$('mine').disabled=accountBanned;$('challenge').disabled=accountBanned}
 });
 $('authRegister').onclick=async()=>{
  const {email,password}=authFields();
@@ -228,6 +228,7 @@ $('shop').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.
 function buy(id){let d=defs.find(x=>x.id===id),c=cost(d);if(s.crystals<c)return;s.crystals-=c;s.levels[id]=lvl(id)+1;emit('buy',id);save();render()}
 const mineTimes=[];let lastMineAt=0,antiStrikes=0,antiBlockedUntil=0;
 function mineClick(event){
+ if(accountBanned)return;
  const now=performance.now();
  if(event&&!event.isTrusted)return;
  if(now<antiBlockedUntil){$('antiStatus').textContent='🛡 Слишком частые нажатия. Подожди секунду.';return}
