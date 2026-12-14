@@ -144,14 +144,29 @@ renderDaily();
 
 
 function statsUpgradeCount(s){return Object.values(s.levels||{}).reduce((a,b)=>a+(Number(b)||0),0)}
+const AVATAR_CHOICES=['👑','😎','👾','🐉','🦊','🐺','🔥','⚡','🌙','💎','🧊','🚀'];
 function renderProfile(){
  const user=api.getUser(),s=api.getState();
  const nickname=user?.user_metadata?.nickname||localStorage.getItem('zedalit-leaderboard-nickname')||'Игрок';
+ const avatar=user?.user_metadata?.avatar||localStorage.getItem('zedalit-avatar')||'👾';
  const stats=[['💎 Кристаллы',fmt(s.crystals)],['⭐ Уровень',fmt(api.level())],['✨ Всего заработано',fmt(s.earned)],['🖱 Кликов',fmt(s.clicks)],['🔄 Перерождений',fmt(s.rebirths)],['⚙ Улучшений',fmt(statsUpgradeCount(s))]];
- $('profileStats').innerHTML='<div class="item"><b>'+escapeHtml(nickname)+'</b><small>'+(user?'Аккаунт подключён':'Гостевой профиль · данные на устройстве')+'</small>'+stats.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div>';
+ $('profileStats').innerHTML='<div class="item"><div style="display:flex;align-items:center;gap:14px"><div style="width:66px;height:66px;display:grid;place-items:center;border-radius:50%;font-size:38px;background:radial-gradient(circle,#9d72ff66,#30204d);border:2px solid #a47bff;box-shadow:0 0 18px #8b35ff55">'+avatar+'</div><div><b>'+escapeHtml(nickname)+'</b><small>'+(user?'Аккаунт подключён':'Гостевой профиль · данные на устройстве')+'</small></div></div><p class="muted" style="margin:14px 0 8px">Выбери аватар:</p><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">'+AVATAR_CHOICES.map(a=>'<button type="button" class="action secondary" data-avatar="'+a+'" aria-label="Аватар '+a+'" style="font-size:23px;padding:8px;border-color:'+(a===avatar?'#b18aff':'transparent')+'">'+a+'</button>').join('')+'</div>'+stats.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div>';
  const achievements=[['Первый шаг','Сделай первый клик',s.clicks>=1],['Кликер','Сделай 100 кликов',s.clicks>=100],['Мастер кликов','Сделай 1 000 кликов',s.clicks>=1000],['Первая тысяча','Заработай 1 000 кристаллов',s.earned>=1000],['Энергетический магнат','Заработай 10 000 кристаллов',s.earned>=10000],['Инженер','Купи 5 улучшений',statsUpgradeCount(s)>=5],['Новая жизнь','Сделай первое перерождение',s.rebirths>=1]];
  $('achievementRows').innerHTML=achievements.map(a=>'<div class="row item" style="margin-top:7px"><span><b>'+a[0]+'</b><small>'+a[1]+'</small></span><b>'+(a[2]?'✅':'🔒')+'</b></div>').join('');
 }
+$('profileStats').addEventListener('click',async event=>{
+ const button=event.target.closest('[data-avatar]');if(!button)return;
+ const avatar=button.dataset.avatar;
+ localStorage.setItem('zedalit-avatar',avatar);
+ const user=api.getUser();
+ if(user){
+  button.disabled=true;
+  try{const client=window.ZEDALIT_AUTH_CLIENT;if(!client)throw new Error('Авторизация не готова');const {error}=await client.auth.updateUser({data:{avatar}});if(error)throw error}
+  catch(e){$('cloudStatus').textContent='Аватар сохранён на устройстве. Не удалось синхронизировать: '+e.message}
+  finally{button.disabled=false}
+ }
+ renderProfile();
+});
 async function loadWeekly(){
  if(!db)return;
  $('weeklyStatus').textContent='Неделя с '+weekKey()+' · загружаем...';
