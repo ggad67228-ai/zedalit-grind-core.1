@@ -172,6 +172,14 @@ events.on('auth',({user})=>{
  if(user){cloudLoad();$('dailyStatus').textContent='Аккаунт подключён — награды доступны.';loadSeason()}
  else {$('cloudStatus').textContent='Облачное сохранение: войди в аккаунт.';$('dailyStatus').textContent='Бонусы доступны без входа. Локальный прогресс хранится на этом устройстве.'}
 });
+// The inline auth bootstrap may finish before this deferred script subscribes.
+// Restore the session again after all feature listeners are registered.
+db.auth.getSession().then(({data,error})=>{
+ if(error){console.warn('ZEDALIT feature session restore failed',error);return}
+ const sessionUser=data?.session?.user;
+ const user=sessionUser&&!sessionUser.is_anonymous?sessionUser:null;
+ if(user)window.ZEDALIT_EVENTS.emit('auth',{user,event:'FEATURE_SESSION_RESTORE'});
+}).catch(error=>console.warn('ZEDALIT feature session restore failed',error));
 window.addEventListener('beforeunload',()=>{if(api.getUser())cloudSave()});
 
 $('promoRedeem').onclick=async()=>{
