@@ -1,4 +1,4 @@
-name: Build ZEDALIT Windows EXE
+name: Build and publish ZEDALIT Windows EXE
 
 on:
   workflow_dispatch:
@@ -12,6 +12,9 @@ on:
       - 'package.json'
       - '.github/workflows/windows-exe.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -24,14 +27,28 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
-      - name: Validate web app
+      - name: Validate web app and desktop bridge
         run: npm test
       - name: Build Windows installer
         run: npm run desktop:build
-      - name: Upload Windows installer
+      - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: ZEDALIT-Windows-EXE
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish public GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1
+          name: ZEDALIT 1.0.1
+          body: |
+            ZEDALIT Windows desktop release.
+            
+            Includes Windows fullscreen mode, interface zoom controls, Windows notifications, hotkeys and GitHub release update checks.
+            
+            Download ZEDALIT-Setup-1.0.1.exe and run it to install.
+          files: dist/*.exe
+          fail_on_unmatched_files: true
+          generate_release_notes: true
