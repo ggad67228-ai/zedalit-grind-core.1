@@ -303,7 +303,7 @@ window.ZEDALIT_API={db,getState:()=>s,getUser:()=>lbUser,level,save,render,gain,
 setupAuthUI();
 setupAdminPanel();
 function save(){s.last=Date.now();localStorage.setItem(KEY,JSON.stringify(s));$('saved').textContent='● СОХРАНЕНО';emit('save',s)}
-function gain(n){s.crystals+=n;s.earned+=n;s.best=Math.max(s.best,s.crystals);emit('earn',n)}
+function gain(n){const eventMultiplier=Number(window.ZEDALIT_GLOBAL_MULTIPLIER)||1;const finalGain=n*eventMultiplier;s.crystals+=finalGain;s.earned+=finalGain;s.best=Math.max(s.best,s.crystals);emit('earn',finalGain)}
 function toast(t){$('result').textContent=t}
 function render(){ $('balance').innerHTML=fmt(s.crystals)+' <span>◆</span>';$('earned').textContent=fmt(s.earned);$('mult').textContent='×'+s.mult.toFixed(2);$('rebirths').textContent=s.rebirths;$('clickPower').textContent='+'+fmt(power());$('perSec').textContent=fmt(passive());$('crit').textContent=Math.round(crit()*100)+'%';$('rank').textContent='Ранг: '+(level()<5?'Новичок':level()<15?'Стажёр':level()<30?'Инженер':level()<60?'Мастер':'Легенда')+' · Уровень '+level();$('xpText').textContent=fmt(xp())+' / '+fmt(goal());$('xpBar').style.width=Math.min(100,xp()/goal()*100)+'%';$('bonus').textContent='×'+s.mult.toFixed(2);$('clicks').textContent=fmt(s.clicks);$('bought').textContent=total();$('best').textContent=fmt(s.best);$('rebirth').disabled=s.crystals<10000;
 $('shop').innerHTML=defs.map(d=>{let c=cost(d);return '<article class="item"><b>'+d.icon+' '+d.name+'</b><small>'+d.desc+' · Уровень '+lvl(d.id)+'</small><div class="price">◆ '+fmt(c)+'</div><button class="action full" data-buy="'+d.id+'" '+(s.crystals<c?'disabled':'')+'>Купить</button></article>'}).join('');
