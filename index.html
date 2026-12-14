@@ -17,7 +17,7 @@
 </div>
 <div>
 <section class="card"><div class="label">ТВОЙ БАЛАНС</div><div class="balance" id="balance">0 <span>◆</span></div><p class="muted">Кристаллы ядра</p><div class="row"><span>Всего добыто</span><b id="earned">0</b></div><div class="row"><span>Множитель</span><b id="mult">×1.00</b></div><div class="row"><span>Перерождения</span><b id="rebirths">0</b></div></section>
-<section class="card"><div class="label">КАЖДЫЕ 10 МИНУТ</div><h2>Испытание ядра ⚡</h2><p class="muted">Поставь немного игровых кристаллов. Победа даст награду, проигрыш заберёт ставку. Это только игровая валюта.</p><div class="timer" id="timer">ГОТОВО К ИСПЫТАНИЮ</div><label class="muted" for="bet">Ставка</label><input class="input" id="bet" type="number" min="1" value="10"><button class="action full" id="challenge">Начать испытание</button><p class="result" id="result">Шанс победы: 65%</p></section>
+<section class="card"><div class="label">ИСПЫТАНИЕ РЕАКЦИИ</div><h2>Проверка ядра ⚡</h2><p class="muted">Нажми на ядро 15 раз за 20 секунд и получи фиксированную награду. Здесь нет ставок и потери кристаллов.</p><div class="timer" id="timer">ГОТОВО К ИСПЫТАНИЮ</div><button class="action full" id="challenge">Начать испытание</button><p class="result" id="result">Награда за успех: от 155 кристаллов</p></section>
 <section class="card"><div class="label">ПЕРЕРОЖДЕНИЕ</div><h2>Перезапуск системы</h2><p class="muted">Сбрось улучшения и баланс, чтобы получить постоянный бонус к добыче.</p><div class="row"><span>Текущий бонус</span><b id="bonus">×1.00</b></div><button class="action secondary full" id="rebirth">Переродиться · 10 000</button></section>
 <section class="card" id="account">
 <div class="label">АККАУНТ И СОХРАНЕНИЕ</div><h2>Вход или регистрация</h2>
@@ -47,7 +47,10 @@ const SUPABASE_URL='https://rmmpoggjpuieplhdmqdj.supabase.co';
 const SUPABASE_KEY='sb_publishable_E-TpACczfIk6eQ4cvlBLYw_yIN8tKik';
 const AUTH_REDIRECT='com.zedalit.grindcore://auth-callback';
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);window.ZEDALIT_AUTH_CLIENT=db;
-let lbSort='crystals',lbUser=null,lbBusy=false;
+let lbSort='crystals',lbUser=null,lbBusy=false,challengeState=null;
+const eventListeners={};
+const emit=(name,payload)=>{(eventListeners[name]||[]).forEach(fn=>{try{fn(payload)}catch(e){console.error(e)}})};
+window.ZEDALIT_EVENTS={on(name,fn){(eventListeners[name]||(eventListeners[name]=[])).push(fn)},emit};
 const nickKey='zedalit-leaderboard-nickname';
 
 function setupAuthUI(){
@@ -59,6 +62,7 @@ db.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY')authMsg('Ссылка подтверждена. Введи новый пароль и нажми «Новый пароль».');
   else if(event==='SIGNED_IN'&&lbUser)authMsg('Вход выполнен. Твой аккаунт подключён.');
   else if(event==='SIGNED_OUT')authMsg('Ты вышел из аккаунта. Войди или зарегистрируйся.');
+  emit('auth',{user:lbUser,event});
 });
 $('authRegister').onclick=async()=>{
  const {email,password}=authFields();
@@ -129,7 +133,7 @@ async function lbPublish(){
  lbBusy=true;$('lbPublish').disabled=true;
  try{
   const {error}=await db.from('players').upsert({user_id:lbUser.id,nickname,crystals:Math.floor(s.crystals),level:level(),rebirths:s.rebirths,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-  if(error)throw error;localStorage.setItem(nickKey,nickname);$('lbStatus').textContent='Результат опубликован!';await lbLoad();
+  if(error)throw error;localStorage.setItem(nickKey,nickname);$('lbStatus').textContent='Результат опубликован!';await lbLoad();emit('publish',{nickname});
  }catch(e){$('lbStatus').textContent='Не удалось отправить результат: '+e.message}
  finally{lbBusy=false;$('lbPublish').disabled=false}
 }
@@ -144,20 +148,21 @@ async function lbLoad(){
  }catch(e){$('leaderRows').innerHTML='<p class="muted">Ошибка загрузки: '+lbEsc(e.message)+'</p>'}
 }
 
-const defs=[{id:'pick',name:'Плазменная кирка',icon:'⚒',desc:'+1 кристалл за клик',base:25,growth:1.55},{id:'drill',name:'Авто-бур',icon:'⛏',desc:'+1 кристалл в секунду',base:80,growth:1.62},{id:'boost',name:'Усилитель ядра',icon:'✧',desc:'+15% ко всей добыче',base:180,growth:1.8},{id:'crit',name:'Критический импульс',icon:'ϟ',desc:'+2% к крит. шансу',base:250,growth:1.9}];
+const defs=[{id:'pick',name:'Плазменная кирка',icon:'⚒',desc:'+1 кристалл за клик',base:25,growth:1.55},{id:'drill',name:'Авто-бур',icon:'⛏',desc:'+1 кристалл в секунду',base:80,growth:1.62},{id:'boost',name:'Усилитель ядра',icon:'✧',desc:'+15% ко всей добыче',base:180,growth:1.8},{id:'crit',name:'Критический импульс',icon:'ϟ',desc:'+2% к крит. шансу',base:250,growth:1.9},{id:'reactor',name:'Вторичный реактор',icon:'⚙',desc:'+2 кристалла в секунду',base:450,growth:1.72},{id:'quantum',name:'Квантовый модуль',icon:'✦',desc:'+20% ко всей добыче',base:700,growth:1.9},{id:'echo',name:'Эхо-матрица',icon:'◈',desc:'+1 кристалл за клик',base:950,growth:1.85}];
 const fresh=()=>({crystals:0,earned:0,best:0,clicks:0,rebirths:0,levels:{},nextChallenge:0,last:Date.now(),mult:1});
 let s;try{s={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')};s.levels=s.levels||{}}catch{s=fresh()}
-const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('ru-RU'),lvl=id=>s.levels[id]||0,cost=d=>Math.floor(d.base*Math.pow(d.growth,lvl(d.id))),total=()=>Object.values(s.levels).reduce((a,b)=>a+b,0),power=()=> (1+lvl('pick'))*s.mult*(1+lvl('boost')*.15),passive=()=>lvl('drill')*s.mult*(1+lvl('boost')*.15),crit=()=>Math.min(.5,.05+lvl('crit')*.02),xp=()=>s.earned,level=()=>Math.floor(Math.sqrt(xp()/100))+1,goal=()=>level()*level()*100;
+const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('ru-RU'),lvl=id=>s.levels[id]||0,cost=d=>Math.floor(d.base*Math.pow(d.growth,lvl(d.id))),total=()=>Object.values(s.levels).reduce((a,b)=>a+b,0),power=()=> (1+lvl('pick')+lvl('echo'))*s.mult*(1+lvl('boost')*.15)*(1+lvl('quantum')*.2),passive=()=>(lvl('drill')+lvl('reactor')*2)*s.mult*(1+lvl('boost')*.15)*(1+lvl('quantum')*.2),crit=()=>Math.min(.5,.05+lvl('crit')*.02),xp=()=>s.earned,level=()=>Math.floor(Math.sqrt(xp()/100))+1,goal=()=>level()*level()*100;
+window.ZEDALIT_API={db,getState:()=>s,getUser:()=>lbUser,level,save,render,gain,loadSave(data){s={...fresh(),...(data||{})};s.levels=s.levels||{};save();render()},addCrystals(n){gain(n);save();render()},publish:lbPublish};
 setupAuthUI();
-function save(){s.last=Date.now();localStorage.setItem(KEY,JSON.stringify(s));$('saved').textContent='● СОХРАНЕНО'}
-function gain(n){s.crystals+=n;s.earned+=n;s.best=Math.max(s.best,s.crystals)}
+function save(){s.last=Date.now();localStorage.setItem(KEY,JSON.stringify(s));$('saved').textContent='● СОХРАНЕНО';emit('save',s)}
+function gain(n){s.crystals+=n;s.earned+=n;s.best=Math.max(s.best,s.crystals);emit('earn',n)}
 function toast(t){$('result').textContent=t}
 function render(){ $('balance').innerHTML=fmt(s.crystals)+' <span>◆</span>';$('earned').textContent=fmt(s.earned);$('mult').textContent='×'+s.mult.toFixed(2);$('rebirths').textContent=s.rebirths;$('clickPower').textContent='+'+fmt(power());$('perSec').textContent=fmt(passive());$('crit').textContent=Math.round(crit()*100)+'%';$('rank').textContent='Ранг: '+(level()<5?'Новичок':level()<15?'Стажёр':level()<30?'Инженер':level()<60?'Мастер':'Легенда')+' · Уровень '+level();$('xpText').textContent=fmt(xp())+' / '+fmt(goal());$('xpBar').style.width=Math.min(100,xp()/goal()*100)+'%';$('bonus').textContent='×'+s.mult.toFixed(2);$('clicks').textContent=fmt(s.clicks);$('bought').textContent=total();$('best').textContent=fmt(s.best);$('rebirth').disabled=s.crystals<10000;
 $('shop').innerHTML=defs.map(d=>{let c=cost(d);return '<article class="item"><b>'+d.icon+' '+d.name+'</b><small>'+d.desc+' · Уровень '+lvl(d.id)+'</small><div class="price">◆ '+fmt(c)+'</div><button class="action full" data-buy="'+d.id+'" '+(s.crystals<c?'disabled':'')+'>Купить</button></article>'}).join('');
-$('shop').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));let left=s.nextChallenge-Date.now();$('timer').textContent=left>0?'ДОСТУПНО ЧЕРЕЗ '+Math.ceil(left/60000)+' МИН.':'ГОТОВО К ИСПЫТАНИЮ';$('challenge').disabled=left>0;}
-function buy(id){let d=defs.find(x=>x.id===id),c=cost(d);if(s.crystals<c)return;s.crystals-=c;s.levels[id]=lvl(id)+1;save();render()}
-$('mine').onclick=()=>{let n=power(),critical=Math.random()<crit();if(critical)n*=3;gain(n);s.clicks++;save();render();if(critical){$('mine').textContent='✦';setTimeout(()=>$('mine').textContent='◆',160)}};
-$('challenge').onclick=()=>{let amount=Math.floor(Number($('bet').value));if(Date.now()<s.nextChallenge)return toast('Испытание пока на перезарядке.');if(!Number.isFinite(amount)||amount<1||amount>s.crystals)return toast('Укажи ставку в пределах баланса.');s.crystals-=amount;s.nextChallenge=Date.now()+cooldown;if(Math.random()<.65){gain(amount*2);toast('Победа! Ты выиграл '+fmt(amount*2)+' кристаллов.')}else toast('Неудача! Ставка потеряна. Попробуй позже.');save();render()};
+$('shop').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));let left=s.nextChallenge-Date.now();if(challengeState&&Date.now()>challengeState.ends){challengeState=null;toast('Время вышло. Попробуй ещё раз после перезарядки.')}$('timer').textContent=challengeState?'ОСТАЛОСЬ '+Math.max(0,Math.ceil((challengeState.ends-Date.now())/1000))+' СЕК. · '+challengeState.clicks+'/15':left>0?'ДОСТУПНО ЧЕРЕЗ '+Math.ceil(left/60000)+' МИН.':'ГОТОВО К ИСПЫТАНИЮ';$('challenge').disabled=!challengeState&&left>0;$('challenge').textContent=challengeState?'ИСПЫТАНИЕ ИДЁТ':'Начать испытание';}
+function buy(id){let d=defs.find(x=>x.id===id),c=cost(d);if(s.crystals<c)return;s.crystals-=c;s.levels[id]=lvl(id)+1;emit('buy',id);save();render()}
+$('mine').onclick=()=>{let n=power(),critical=Math.random()<crit();if(critical)n*=3;gain(n);s.clicks++;emit('click',1);if(challengeState){challengeState.clicks++;if(challengeState.clicks>=15){challengeState=null;s.nextChallenge=Date.now()+cooldown;let reward=150+level()*5;gain(reward);toast('Успех! Награда: '+fmt(reward)+' кристаллов.')} }save();render();if(critical){$('mine').textContent='✦';setTimeout(()=>$('mine').textContent='◆',160)}};
+$('challenge').onclick=()=>{if(challengeState)return;if(Date.now()<s.nextChallenge)return toast('Испытание пока на перезарядке.');challengeState={ends:Date.now()+20000,clicks:0};toast('У тебя 20 секунд — нажми на ядро 15 раз!');render()};
 $('rebirth').onclick=()=>{if(s.crystals<10000)return;if(!confirm('Перерождение сбросит баланс и улучшения. Продолжить?'))return;s.crystals=0;s.levels={};s.rebirths++;s.mult=1+s.rebirths*.25;save();render();toast('Перерождение завершено! Множитель увеличен.')};
 $('reset').onclick=()=>{if(!confirm('Удалить весь игровой прогресс?'))return;s=fresh();save();render();toast('Прогресс сброшен.')};
 $('lbPublish').onclick=lbPublish;
@@ -166,4 +171,4 @@ lbInit();
 setInterval(()=>{if(lbUser)lbPublish()},30000);
 let elapsed=Math.min(10800,Math.max(0,(Date.now()-(s.last||Date.now()))/1000));if(elapsed>2){let offline=passive()*elapsed*.5;if(offline>0){gain(offline);toast('Пока тебя не было, добыто '+fmt(offline)+' кристаллов.')}}save();render();setInterval(()=>{let n=passive();if(n>0){gain(n);save();render()}else render()},1000);
 })();
-</script><script type="module" src="./auth-bridge.js"></script></body></html>
+</script><script src="./features.js"></script><script type="module" src="./auth-bridge.js"></script></body></html>
