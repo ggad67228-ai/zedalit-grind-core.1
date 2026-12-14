@@ -5,7 +5,7 @@ if(!api||!events)return;
 const db=api.db;
 const before=document.getElementById('leaderboard');
 before.insertAdjacentHTML('beforebegin',`
-<section class="card" id="dailyCard"><div class="label">КАЖДЫЙ ДЕНЬ</div><h2>📋 Ежедневные задания</h2><p class="muted">Выполняй простые игровые цели и забирай награды. Прогресс обновляется автоматически.</p><div id="dailyTasks"></div><p class="result" id="dailyStatus">Войди в аккаунт, чтобы получать награды.</p></section>
+<section class="card" id="dailyCard"><div class="label">КАЖДЫЙ ДЕНЬ</div><h2>📋 Ежедневные задания</h2><p class="muted">Выполняй задания и забирай кристаллы без регистрации. Прогресс хранится на этом устройстве.</p><div id="dailyTasks"></div><p class="result" id="dailyStatus">Ежедневные награды доступны без входа. Сохраняются на этом устройстве.</p></section>
 <section class="card" id="promoCard"><div class="label">БОНУСЫ</div><h2>🎟 Промокод</h2><p class="muted">Один код можно активировать только один раз на аккаунт.</p><div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="promoInput" maxlength="40" placeholder="Введи промокод"><button class="action" id="promoRedeem">Активировать</button></div><p class="result" id="promoStatus"></p></section>
 <section class="card" id="seasonCard"><div class="label">СЕЗОННЫЙ РЕЙТИНГ</div><h2>🏅 Сезон ${new Date().toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><p class="muted">Сезон обновляется каждый месяц. Публикуй результат в глобальном рейтинге, чтобы попасть сюда.</p><p class="muted" id="seasonStatus">Загрузка сезона...</p><div id="seasonRows"></div></section>
 <section class="card" id="settingsCard"><div class="label">ОФОРМЛЕНИЕ</div><h2>🎨 Темы интерфейса</h2><p class="muted">Выбери оформление игры. Настройка сохраняется на этом устройстве.</p><select class="input" id="themeSelect" style="margin-top:10px"><option value="void">Космос</option><option value="ice">Лёд</option><option value="ember">Янтарь</option><option value="mint">Мята</option></select><p class="muted" id="cloudStatus">Облачное сохранение: ожидает входа в аккаунт.</p></section>
@@ -110,21 +110,13 @@ function renderDaily(){
  $('dailyTasks').querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>claimTask(b.dataset.claim));
 }
 async function claimTask(id){
- const user=api.getUser();
- if(!user){$('dailyStatus').textContent='Сначала войди в аккаунт.';return}
  const t=tasks.find(x=>x.id===id),d=daily();
  if(!t||d.claimed[id]||(d[t.key]||0)<t.goal)return;
- $('dailyStatus').textContent='Получаем награду...';
- try{
-  const {data,error}=await db.rpc('claim_daily_task',{p_task_id:id});
-  if(error)throw error;
-  const reward=Number(data)||t.reward;
-  d.claimed[id]=true;
-  api.addCrystals(reward);
-  $('dailyStatus').textContent='Награда получена: +'+fmt(reward)+' кристаллов!';
-  renderDaily();
-  api.publish();
- }catch(e){$('dailyStatus').textContent=e.message||'Не удалось получить награду.'}
+ d.claimed[id]=true;
+ api.addCrystals(t.reward);
+ $('dailyStatus').textContent='Награда получена: +'+fmt(t.reward)+' кристаллов! Сохранено на этом устройстве.';
+ renderDaily();
+ api.publish();
 }
 events.on('click',()=>{daily().clicks++;renderDaily()});
 events.on('earn',n=>{daily().earned+=Math.max(0,Math.floor(Number(n)||0));renderDaily()});
@@ -166,7 +158,7 @@ async function cloudLoad(){
 events.on('save',scheduleCloudSave);
 events.on('auth',({user})=>{
  if(user){cloudLoad();$('dailyStatus').textContent='Аккаунт подключён — награды доступны.';loadSeason()}
- else {$('cloudStatus').textContent='Облачное сохранение: войди в аккаунт.';$('dailyStatus').textContent='Войди в аккаунт, чтобы получать награды.'}
+ else {$('cloudStatus').textContent='Облачное сохранение: войди в аккаунт.';$('dailyStatus').textContent='Бонусы доступны без входа. Локальный прогресс хранится на этом устройстве.'}
 });
 window.addEventListener('beforeunload',()=>{if(api.getUser())cloudSave()});
 
