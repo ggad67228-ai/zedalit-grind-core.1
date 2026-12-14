@@ -12,7 +12,7 @@
 <section class="hero"><div class="label">СЕКТОР ДОБЫЧИ · 01</div><h1>Прокачай своё <span>ядро.</span></h1><p class="muted">Добывай кристаллы, покупай модули и поднимай свой ранг.</p><b id="rank">Ранг: Новичок · Уровень 1</b></section>
 <div class="grid">
 <div>
-<section class="card core"><div class="label">АКТИВНАЯ ДОБЫЧА</div><h2>Энергетическое ядро</h2><p class="muted">Нажимай на ядро, чтобы добывать кристаллы</p><button id="mine" aria-label="Добывать">◆</button><div class="stats"><div><small>За клик</small><b id="clickPower">+1</b></div><div><small>В секунду</small><b id="perSec">0</b></div><div><small>Крит. шанс</small><b id="crit">5%</b></div></div><p class="row"><span>До следующего уровня</span><b id="xpText">0 / 100</b></p><div class="bar"><i id="xpBar"></i></div></section>
+<section class="card core"><div class="label">АКТИВНАЯ ДОБЫЧА</div><h2>Энергетическое ядро</h2><p class="muted">Нажимай на ядро, чтобы добывать кристаллы</p><button id="mine" aria-label="Добывать">◆</button><p class="muted" id="antiStatus" role="status" style="margin:10px 0 0">🛡 Анти-автокликер: защита включена</p><div class="stats"><div><small>За клик</small><b id="clickPower">+1</b></div><div><small>В секунду</small><b id="perSec">0</b></div><div><small>Крит. шанс</small><b id="crit">5%</b></div></div><p class="row"><span>До следующего уровня</span><b id="xpText">0 / 100</b></p><div class="bar"><i id="xpBar"></i></div></section>
 <section class="card"><div class="label">УЛУЧШЕНИЯ</div><h2>Магазин</h2><div class="shop" id="shop"></div></section>
 </div>
 <div>
@@ -161,7 +161,28 @@ function render(){ $('balance').innerHTML=fmt(s.crystals)+' <span>◆</span>';$(
 $('shop').innerHTML=defs.map(d=>{let c=cost(d);return '<article class="item"><b>'+d.icon+' '+d.name+'</b><small>'+d.desc+' · Уровень '+lvl(d.id)+'</small><div class="price">◆ '+fmt(c)+'</div><button class="action full" data-buy="'+d.id+'" '+(s.crystals<c?'disabled':'')+'>Купить</button></article>'}).join('');
 $('shop').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));let left=s.nextChallenge-Date.now();if(challengeState&&Date.now()>challengeState.ends){challengeState=null;toast('Время вышло. Попробуй ещё раз после перезарядки.')}$('timer').textContent=challengeState?'ОСТАЛОСЬ '+Math.max(0,Math.ceil((challengeState.ends-Date.now())/1000))+' СЕК. · '+challengeState.clicks+'/15':left>0?'ДОСТУПНО ЧЕРЕЗ '+Math.ceil(left/60000)+' МИН.':'ГОТОВО К ИСПЫТАНИЮ';$('challenge').disabled=!challengeState&&left>0;$('challenge').textContent=challengeState?'ИСПЫТАНИЕ ИДЁТ':'Начать испытание';}
 function buy(id){let d=defs.find(x=>x.id===id),c=cost(d);if(s.crystals<c)return;s.crystals-=c;s.levels[id]=lvl(id)+1;emit('buy',id);save();render()}
-$('mine').onclick=()=>{let n=power(),critical=Math.random()<crit();if(critical)n*=3;gain(n);s.clicks++;emit('click',1);if(challengeState){challengeState.clicks++;if(challengeState.clicks>=15){challengeState=null;s.nextChallenge=Date.now()+cooldown;let reward=150+level()*5;gain(reward);toast('Успех! Награда: '+fmt(reward)+' кристаллов.')} }save();render();if(critical){$('mine').textContent='✦';setTimeout(()=>$('mine').textContent='◆',160)}};
+const mineTimes=[];let lastMineAt=0,antiStrikes=0,antiBlockedUntil=0;
+function mineClick(event){
+ const now=performance.now();
+ if(event&&!event.isTrusted)return;
+ if(now<antiBlockedUntil){$('antiStatus').textContent='🛡 Слишком частые нажатия. Подожди секунду.';return}
+ while(mineTimes.length&&now-mineTimes[0]>1000)mineTimes.shift();
+ const tooFast=lastMineAt>0&&now-lastMineAt<55;
+ const tooMany=mineTimes.length>=12;
+ if(tooFast||tooMany){
+  antiStrikes++;
+  $('antiStatus').textContent='🛡 Подозрительно частые нажатия ('+antiStrikes+'/3). Награда не начислена.';
+  if(antiStrikes>=3){antiBlockedUntil=now+1500;antiStrikes=0;$('antiStatus').textContent='🛡 Короткая пауза защиты — попробуй нажимать вручную.'}
+  return;
+ }
+ if(now-lastMineAt>10000)antiStrikes=0;
+ lastMineAt=now;mineTimes.push(now);
+ $('antiStatus').textContent='🛡 Анти-автокликер: защита включена';
+ let n=power(),critical=Math.random()<crit();if(critical)n*=3;gain(n);s.clicks++;emit('click',1);
+ if(challengeState){challengeState.clicks++;if(challengeState.clicks>=15){challengeState=null;s.nextChallenge=Date.now()+cooldown;let reward=150+level()*5;gain(reward);toast('Успех! Награда: '+fmt(reward)+' кристаллов.')} }
+ save();render();if(critical){$('mine').textContent='✦';setTimeout(()=>$('mine').textContent='◆',160)}
+}
+$('mine').onclick=mineClick;
 $('challenge').onclick=()=>{if(challengeState)return;if(Date.now()<s.nextChallenge)return toast('Испытание пока на перезарядке.');challengeState={ends:Date.now()+20000,clicks:0};toast('У тебя 20 секунд — нажми на ядро 15 раз!');render()};
 $('rebirth').onclick=()=>{if(s.crystals<10000)return;if(!confirm('Перерождение сбросит баланс и улучшения. Продолжить?'))return;s.crystals=0;s.levels={};s.rebirths++;s.mult=1+s.rebirths*.25;save();render();toast('Перерождение завершено! Множитель увеличен.')};
 $('reset').onclick=()=>{if(!confirm('Удалить весь игровой прогресс?'))return;s=fresh();save();render();toast('Прогресс сброшен.')};
