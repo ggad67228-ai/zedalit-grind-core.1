@@ -80,7 +80,7 @@ const nickKey='zedalit-leaderboard-nickname';
 
 function setupAdminPanel(){
  const panel=$('adminPanel'),status=$('adminStatus'),list=$('adminPlayers');
- const esc=v=>lbEsc(v);
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const refresh=async()=>{
   if(!lbUser){panel.hidden=true;return}
   status.textContent='Проверяем права...';
@@ -130,7 +130,7 @@ function setupAdminPanel(){
   if(pick){$('adminTarget').value=pick.dataset.target;status.textContent='Игрок выбран. Укажи причину и срок.'}
   if(unban){if(!confirm('Снять блокировку с этого игрока?'))return;try{const {error}=await db.rpc('admin_unban_player',{p_user_id:unban.dataset.unban});if(error)throw error;status.textContent='Блокировка снята.';await refresh()}catch(err){status.textContent='Ошибка разблокировки: '+err.message}}
  });
- events.on('auth',({user})=>{if(user)refresh();else panel.hidden=true});
+ window.ZEDALIT_EVENTS.on('auth',({user})=>{if(user)refresh();else panel.hidden=true});
 };
 async function checkCurrentBan(){
  if(!lbUser||!db)return false;
