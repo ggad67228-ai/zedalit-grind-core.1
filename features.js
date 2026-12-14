@@ -68,11 +68,11 @@ const activateTab=(id)=>{
  localStorage.setItem('zedalit-active-tab',id);
  window.scrollTo({top:0,behavior:'smooth'});
 };
+syncAdminTab();
 tabBar.addEventListener('click',event=>{
  const button=event.target.closest('[data-tab]');
  if(button)activateTab(button.dataset.tab);
 });
-syncAdminTab();
 const initialTab=localStorage.getItem('zedalit-active-tab');
 activateTab(tabPanels[initialTab]?initialTab:'game');
 const tabStyle=document.createElement('style');
