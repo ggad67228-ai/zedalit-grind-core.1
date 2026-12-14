@@ -33,6 +33,7 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp features.js www/features.js
 
       - name: Install Capacitor
         run: npm install
