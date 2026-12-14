@@ -176,6 +176,15 @@ $('promoRedeem').onclick=async()=>{
  if(!api.getUser()){$('promoStatus').textContent='Сначала войди в аккаунт.';return}
  $('promoRedeem').disabled=true;$('promoStatus').textContent='Проверяем код...';
  try{
+  // A one-time owner setup code is checked server-side before ordinary reward codes.
+  const setup=await db.rpc('redeem_admin_setup_code',{p_code:code});
+  if(setup.error)throw setup.error;
+  if(setup.data===true){
+   $('promoStatus').textContent='Администраторские права выданы! Перезапускаем приложение...';
+   $('promoInput').value='';
+   setTimeout(()=>location.reload(),1200);
+   return;
+  }
   const {data,error}=await db.rpc('redeem_promo_code',{p_code:code});
   if(error)throw error;
   const reward=Number(data)||0;
