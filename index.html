@@ -34,7 +34,7 @@
  <div class="label">ТОЛЬКО ДЛЯ АДМИНИСТРАТОРА</div><h2>🛡 Панель управления</h2>
  <p class="muted" id="adminStatus">Проверяем права администратора...</p>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
-  <input class="input" id="adminTarget" placeholder="UUID игрока">
+  <input class="input" id="adminTarget" placeholder="Ник, цифровой ID или UUID">
   <select class="input" id="adminDuration"><option value="10">10 минут</option><option value="60">1 час</option><option value="1440">1 день</option><option value="10080">7 дней</option><option value="43200">30 дней</option><option value="custom">Свой срок (мин.)</option><option value="permanent">Навсегда</option></select>
  </div>
  <input class="input" id="adminCustomMinutes" type="number" min="1" max="525600" placeholder="Срок в минутах" hidden>
@@ -91,7 +91,7 @@ function setupAdminPanel(){
     throw error;
    }
    panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=false);status.textContent='Администратор подтверждён · игроков: '+(data?.length||0);refreshPromos();
-   list.innerHTML=(data||[]).map(p=>'<article class="item" style="margin-top:8px"><b>'+esc(p.nickname||'(без ника)')+'</b><small>ID: '+esc(p.user_id)+'</small><div class="row"><span>💎 '+Number(p.crystals||0).toLocaleString('ru-RU')+' · ур. '+Number(p.level||1)+'</span><span>'+(p.is_online?'🟢 Онлайн':p.banned?'🔴 Заблокирован':'⚪ Не в сети')+'</span></div><div class="row"><span>🚪 Заходов</span><b>'+Number(p.visit_count||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>📅 Последний вход</span><b>'+(p.last_seen_at?new Date(p.last_seen_at).toLocaleString('ru-RU'):'—')+'</b></div><div class="row"><span>✨ Всего заработано</span><b>'+Number(p.earned||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>🖱 Кликов · улучшений</span><b>'+Number(p.clicks||0).toLocaleString('ru-RU')+' · '+Number(p.upgrades||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>🏆 Лучший баланс · перерождения</span><b>'+Number(p.best||0).toLocaleString('ru-RU')+' · '+Number(p.rebirths||0).toLocaleString('ru-RU')+'</b></div><div class="row" style="gap:6px"><input class="input" type="number" min="1" max="1000000000" placeholder="Кристаллы" data-amount style="max-width:130px"><button class="action" data-adjust="1" data-user="'+esc(p.user_id)+'">+ Выдать</button><button class="action secondary" data-adjust="-1" data-user="'+esc(p.user_id)+'">− Снять</button></div>'+(p.banned?'<small>Причина: '+esc(p.ban_reason||'—')+' · до: '+(p.ban_expires_at?new Date(p.ban_expires_at).toLocaleString('ru-RU'):'навсегда')+'</small><button class="action secondary full" data-unban="'+esc(p.user_id)+'">Снять бан</button>':'<button class="action secondary full" data-target="'+esc(p.user_id)+'">Выбрать игрока</button>')+'</article>').join('')||'<p class="muted">Игроков пока нет.</p>';
+   list.innerHTML=(data||[]).map(p=>'<article class="item" style="margin-top:8px"><b>'+esc(p.nickname||'(без ника)')+'</b><small>🆔 ID игрока: <b>'+esc(p.player_number??"—")+'</b></small><div class="row"><span>💎 '+Number(p.crystals||0).toLocaleString('ru-RU')+' · ур. '+Number(p.level||1)+'</span><span>'+(p.is_online?'🟢 Онлайн':p.banned?'🔴 Заблокирован':'⚪ Не в сети')+'</span></div><div class="row"><span>🚪 Заходов</span><b>'+Number(p.visit_count||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>📅 Последний вход</span><b>'+(p.last_seen_at?new Date(p.last_seen_at).toLocaleString('ru-RU'):'—')+'</b></div><div class="row"><span>✨ Всего заработано</span><b>'+Number(p.earned||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>🖱 Кликов · улучшений</span><b>'+Number(p.clicks||0).toLocaleString('ru-RU')+' · '+Number(p.upgrades||0).toLocaleString('ru-RU')+'</b></div><div class="row"><span>🏆 Лучший баланс · перерождения</span><b>'+Number(p.best||0).toLocaleString('ru-RU')+' · '+Number(p.rebirths||0).toLocaleString('ru-RU')+'</b></div><div class="row" style="gap:6px"><input class="input" type="number" min="1" max="1000000000" placeholder="Кристаллы" data-amount style="max-width:130px"><button class="action" data-adjust="1" data-user="'+esc(p.user_id)+'">+ Выдать</button><button class="action secondary" data-adjust="-1" data-user="'+esc(p.user_id)+'">− Снять</button></div>'+(p.banned?'<small>Причина: '+esc(p.ban_reason||'—')+' · до: '+(p.ban_expires_at?new Date(p.ban_expires_at).toLocaleString('ru-RU'):'навсегда')+'</small><button class="action secondary full" data-unban="'+esc(p.user_id)+'">Снять бан</button>':'<button class="action secondary full" data-target="'+esc(p.user_id)+'">Выбрать игрока</button>')+'</article>').join('')||'<p class="muted">Игроков пока нет.</p>';
   }catch(e){panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=true);status.textContent='Не удалось проверить права администратора: '+(e.message||'неизвестная ошибка');console.error('ZEDALIT admin check failed',e)}
  };
  $('adminDuration').onchange=()=>{$('adminCustomMinutes').hidden=$('adminDuration').value!=='custom'};
@@ -117,9 +117,14 @@ function setupAdminPanel(){
  };
 
  $('adminBan').onclick=async()=>{
-  const id=$('adminTarget').value.trim(),reason=$('adminReason').value.trim(),choice=$('adminDuration').value;
-  let minutes=choice==='permanent'?null:choice==='custom'?Number($('adminCustomMinutes').value):Number(choice);
-  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){status.textContent='Введи корректный UUID игрока.';return}
+  const entered=$('adminTarget').value.trim(),reason=$('adminReason').value.trim(),choice=$('adminDuration').value;
+  let minutes=choice==='permanent'?null:choice==='custom'?Number($('adminCustomMinutes').value):Number(choice),id=entered;
+  if(/^\\d+$/.test(entered)){
+   const number=Number(entered);
+   if(!Number.isSafeInteger(number)||number<1){status.textContent='Укажи корректный цифровой ID игрока.';return}
+   try{const {data,error}=await db.rpc('admin_resolve_player_number',{p_player_number:number});if(error)throw error;id=data}
+   catch(e){status.textContent='Игрок с таким ID не найден: '+e.message;return}
+  }else if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entered)){status.textContent='Введи цифровой ID или UUID игрока.';return}
   if(reason.length<3){status.textContent='Укажи причину (минимум 3 символа).';return}
   if(choice==='custom'&&(!Number.isInteger(minutes)||minutes<1||minutes>525600)){status.textContent='Срок: от 1 до 525600 минут.';return}
   try{const {error}=await db.rpc('admin_ban_player',{p_user_id:id,p_reason:reason,p_duration_minutes:minutes});if(error)throw error;status.textContent='Блокировка применена.';$('adminReason').value='';await refresh()}
