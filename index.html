@@ -22,6 +22,7 @@
 <section class="card" id="account">
 <div class="label">АККАУНТ И СОХРАНЕНИЕ</div><h2>Вход или регистрация</h2>
 <p class="muted" id="authStatus">Создай аккаунт по почте и паролю или войди в существующий. Гостевой вход отключён.</p>
+<input class="input" id="authNickname" type="text" maxlength="16" minlength="2" autocomplete="nickname" placeholder="Игровой ник (2–16 символов)" style="margin-top:10px">
 <input class="input" id="authEmail" type="email" autocomplete="email" placeholder="Твоя почта" style="margin-top:10px">
 <input class="input" id="authPassword" type="password" autocomplete="new-password" placeholder="Пароль (минимум 8 символов)" style="margin-top:8px">
 <div class="shop" style="grid-template-columns:1fr 1fr">
@@ -169,13 +170,22 @@ db.auth.getSession().then(({data,error})=>{
 }).catch(error=>console.warn('Session restore failed',error));
 $('authRegister').onclick=async()=>{
  const {email,password}=authFields();
+ const nickname=$('authNickname').value.trim();
+ if(!/^[\\p{L}\\p{N}_ -]{2,16}$/u.test(nickname))return authMsg('Ник: 2–16 символов, буквы, цифры, пробел, _ или -.');
  if(!email||!email.includes('@'))return authMsg('Введи корректную почту.');
  if(password.length<8)return authMsg('Пароль должен содержать минимум 8 символов.');
  try{
-  const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:AUTH_REDIRECT}});
+  const {data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:AUTH_REDIRECT,data:{nickname}}});
   if(error)throw error;
-  if(data.session){lbUser=data.user;authMsg('Регистрация успешна! Аккаунт подключён.');await lbLoad()}
-  else authMsg('Аккаунт создан. Проверь почту и подтверди адрес, затем войди с паролем.');
+  localStorage.setItem(nickKey,nickname);
+  $('lbNick').value=nickname;
+  if(data.session){
+   lbUser=data.user;
+   const {error:profileError}=await db.from('players').upsert({user_id:lbUser.id,nickname,crystals:Math.floor(s.crystals),level:level(),rebirths:s.rebirths,updated_at:new Date().toISOString()},{onConflict:'user_id',ignoreDuplicates:true});
+   if(profileError)console.warn('Profile creation failed:',profileError);
+   authMsg('Регистрация успешна! Ник сохранён.');
+   await lbLoad();
+  } else authMsg('Аккаунт создан. Подтверди почту, затем войди с паролем. Ник сохранён.');
  }catch(e){authMsg('Не удалось зарегистрироваться: '+e.message)}
 };
 $('authLogin').onclick=async()=>{
@@ -184,7 +194,17 @@ $('authLogin').onclick=async()=>{
  try{
   const {data,error}=await db.auth.signInWithPassword({email,password});
   if(error)throw error;
-  lbUser=data.user;authMsg('Вход выполнен!');await lbLoad();
+  lbUser=data.user;
+  const savedNick=lbUser.user_metadata?.nickname;
+  if(savedNick){
+   $('lbNick').value=savedNick;localStorage.setItem(nickKey,savedNick);
+   const {data:existing,error:readError}=await db.from('players').select('user_id').eq('user_id',lbUser.id).maybeSingle();
+   if(!readError&&!existing){
+    const {error:insertError}=await db.from('players').insert({user_id:lbUser.id,nickname:savedNick,crystals:Math.floor(s.crystals),level:level(),rebirths:s.rebirths});
+    if(insertError)console.warn('Profile creation failed:',insertError);
+   }
+  }
+  authMsg('Вход выполнен!');await lbLoad();
  }catch(e){authMsg('Ошибка входа: '+e.message)}
 };
 $('authReset').onclick=async()=>{
