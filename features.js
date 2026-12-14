@@ -10,6 +10,72 @@ before.insertAdjacentHTML('beforebegin',`
 <section class="card" id="seasonCard"><div class="label">СЕЗОННЫЙ РЕЙТИНГ</div><h2>🏅 Сезон ${new Date().toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><p class="muted">Сезон обновляется каждый месяц. Публикуй результат в глобальном рейтинге, чтобы попасть сюда.</p><p class="muted" id="seasonStatus">Загрузка сезона...</p><div id="seasonRows"></div></section>
 <section class="card" id="settingsCard"><div class="label">ОФОРМЛЕНИЕ</div><h2>🎨 Темы интерфейса</h2><p class="muted">Выбери оформление игры. Настройка сохраняется на этом устройстве.</p><select class="input" id="themeSelect" style="margin-top:10px"><option value="void">Космос</option><option value="ice">Лёд</option><option value="ember">Янтарь</option><option value="mint">Мята</option></select><p class="muted" id="cloudStatus">Облачное сохранение: ожидает входа в аккаунт.</p></section>
 `);
+
+/* Tabbed navigation: organize the existing screens without deleting features. */
+const tabBar=document.createElement('nav');
+tabBar.className='zed-tabs';
+tabBar.setAttribute('aria-label','Разделы игры');
+tabBar.innerHTML=[
+ ['game','◆','Игра'],
+ ['daily','☑','Задания'],
+ ['ranking','🏆','Рейтинг'],
+ ['promo','🎟','Бонусы'],
+ ['profile','⚙','Профиль']
+].map(([id,icon,label])=>'<button type="button" class="zed-tab" data-tab="'+id+'"><span>'+icon+'</span><small>'+label+'</small></button>').join('');
+const tabPanels={};
+const tabHost=document.createElement('main');
+tabHost.className='zed-tab-host';
+const makePanel=(id)=>{const el=document.createElement('section');el.className='zed-panel';el.dataset.panel=id;tabPanels[id]=el;tabHost.appendChild(el);return el};
+const gamePanel=makePanel('game'),dailyPanel=makePanel('daily'),rankingPanel=makePanel('ranking'),promoPanel=makePanel('promo'),profilePanel=makePanel('profile');
+const page=document.querySelector('.wrap');
+const hero=document.querySelector('.hero');
+const grid=document.querySelector('.grid');
+page.insertBefore(tabBar,hero);
+page.insertBefore(tabHost,hero);
+gamePanel.append(hero,grid);
+const rightColumn=grid.children[1];
+const accountCard=document.getElementById('account');
+const leaderboardCard=document.getElementById('leaderboard');
+const statsCard=Array.from(rightColumn.children).find(el=>el.textContent.includes('СТАТИСТИКА'));
+const dailyCard=document.getElementById('dailyCard');
+const promoCard=document.getElementById('promoCard');
+const seasonCard=document.getElementById('seasonCard');
+const settingsCard=document.getElementById('settingsCard');
+dailyPanel.appendChild(dailyCard);
+promoPanel.appendChild(promoCard);
+rankingPanel.append(leaderboardCard,seasonCard);
+profilePanel.append(accountCard,settingsCard);
+if(statsCard)profilePanel.appendChild(statsCard);
+const footer=document.querySelector('.footer');
+const activateTab=(id)=>{
+ Object.entries(tabPanels).forEach(([key,panel])=>panel.hidden=key!==id);
+ tabBar.querySelectorAll('.zed-tab').forEach(button=>{
+  const active=button.dataset.tab===id;
+  button.classList.toggle('active',active);
+  button.setAttribute('aria-current',active?'page':'false');
+ });
+ localStorage.setItem('zedalit-active-tab',id);
+ window.scrollTo({top:0,behavior:'smooth'});
+};
+tabBar.addEventListener('click',event=>{
+ const button=event.target.closest('[data-tab]');
+ if(button)activateTab(button.dataset.tab);
+});
+const initialTab=localStorage.getItem('zedalit-active-tab');
+activateTab(tabPanels[initialTab]?initialTab:'game');
+const tabStyle=document.createElement('style');
+tabStyle.textContent=`
+.zed-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;position:sticky;top:0;z-index:20;margin:12px 0;padding:8px;background:#0c0b16ee;backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:15px}
+.zed-tab{min-width:0;border:1px solid transparent;border-radius:10px;padding:9px 3px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+.zed-tab span{font-size:19px;line-height:1.2}.zed-tab small{font-size:11px;font-weight:700}
+.zed-tab.active{background:#9b70ff22;border-color:#9b70ff77;color:#e5d7ff}
+.zed-panel[hidden]{display:none!important}.zed-tab-host>.zed-panel{min-height:45vh}
+.zed-panel>.hero{margin-top:0}.zed-panel>.grid{margin-top:0}
+.zed-panel>.card{margin-top:14px}
+@media(max-width:700px){.zed-tabs{position:sticky;top:0;gap:3px;padding:5px}.zed-tab{padding:8px 1px}.zed-tab small{font-size:10px}.zed-tab span{font-size:17px}}
+`;
+document.head.appendChild(tabStyle);
+
 const style=document.createElement('style');
 style.textContent=`
 body[data-theme="ice"]{--bg:#071521;--panel:#10283a;--line:#24516b;--purple:#68d8ff;--muted:#a6c5d6;--green:#80f0d0}
