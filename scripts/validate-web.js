@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const features = fs.readFileSync('features.js', 'utf8');
-const inlineScripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map((m) => m[1]);
+const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
 
 assert.ok(inlineScripts.length > 0, 'No inline application script found');
 for (const source of inlineScripts) new Function(source);
@@ -21,7 +21,7 @@ const adminEnd = html.indexOf('async function checkCurrentBan()', adminStart);
 assert.ok(adminStart >= 0 && adminEnd > adminStart, 'Admin setup function not found');
 assert.ok(!html.slice(adminStart, adminEnd).includes('lbEsc'), 'Admin panel uses an undefined escape helper');
 
-const nicknamePattern = html.match(/if\\(!(.+?)\\.test\\(nickname\\)\\)/);
+const nicknamePattern = html.match(/if\(!(.+?)\.test\(nickname\)\)/);
 assert.ok(nicknamePattern, 'Nickname validation is missing');
 const nicknameRegex = new Function('return ' + nicknamePattern[1])();
 assert.ok(nicknameRegex.test('Матвей'), 'Nickname validation rejects Cyrillic names');
