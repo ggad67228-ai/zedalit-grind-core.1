@@ -41,7 +41,17 @@
  <button class="action full" id="adminBan">Заблокировать игрока</button>
  <button class="action secondary full" id="adminRefresh">Обновить список игроков</button>
  <div id="adminPlayers" style="margin-top:12px"></div>
- <p class="muted">ID — внутренний UUID аккаунта. Панель доступна только аккаунтам, которым владелец проекта выдал роль администратора.</p>
+ 
+ <hr style="border-color:var(--line);margin:18px 0">
+ <h3>🎟 Создать промокод</h3>
+ <input class="input" id="adminPromoCode" maxlength="40" placeholder="Например: START2026">
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">
+  <input class="input" id="adminPromoReward" type="number" min="1" max="1000000000" placeholder="Награда ◆">
+  <input class="input" id="adminPromoLimit" type="number" min="1" placeholder="Лимит активаций (пусто = без лимита)">
+ </div>
+ <button class="action full" id="adminPromoCreate">Создать промокод</button>
+ <div id="adminPromoList" style="margin-top:10px"></div>
+<p class="muted">ID — внутренний UUID аккаунта. Панель доступна только аккаунтам, которым владелец проекта выдал роль администратора.</p>
 </div>
 <p class="muted">Если включено подтверждение почты, сначала открой письмо от Supabase. Для входа с другого устройства используй ту же почту и пароль.</p>
 </section>
@@ -79,12 +89,32 @@ function setupAdminPanel(){
     if(String(error.message||'').includes('admin_required')){panel.hidden=true;return}
     throw error;
    }
-   panel.hidden=false;status.textContent='Администратор подтверждён · игроков: '+(data?.length||0);
+   panel.hidden=false;status.textContent='Администратор подтверждён · игроков: '+(data?.length||0);refreshPromos();
    list.innerHTML=(data||[]).map(p=>'<article class="item" style="margin-top:8px"><b>'+esc(p.nickname||'(без ника)')+'</b><small>ID: '+esc(p.user_id)+'</small><div class="row"><span>💎 '+Number(p.crystals||0).toLocaleString('ru-RU')+' · ур. '+Number(p.level||1)+'</span><span>'+(p.banned?'🔴 Заблокирован':'🟢 Активен')+'</span></div>'+(p.banned?'<small>Причина: '+esc(p.ban_reason||'—')+' · до: '+(p.ban_expires_at?new Date(p.ban_expires_at).toLocaleString('ru-RU'):'навсегда')+'</small><button class="action secondary full" data-unban="'+esc(p.user_id)+'">Снять бан</button>':'<button class="action secondary full" data-target="'+esc(p.user_id)+'">Выбрать игрока</button>')+'</article>').join('')||'<p class="muted">Игроков пока нет.</p>';
   }catch(e){panel.hidden=true;status.textContent='Ошибка панели: '+e.message}
  };
  $('adminDuration').onchange=()=>{$('adminCustomMinutes').hidden=$('adminDuration').value!=='custom'};
  $('adminRefresh').onclick=refresh;
+ const promoList=$('adminPromoList');
+ const refreshPromos=async()=>{
+  try{
+   const {data,error}=await db.rpc('admin_list_promos');if(error)throw error;
+   promoList.innerHTML=(data||[]).map(p=>'<div class="item" style="margin-top:7px"><b>'+esc(p.code)+'</b><small>Награда: '+fmt(p.reward)+' ◆ · использовано: '+p.uses+(p.max_uses?' / '+p.max_uses:' / без лимита')+'</small><small>'+(p.expires_at?'До '+new Date(p.expires_at).toLocaleString('ru-RU'):'Без срока')+'</small></div>').join('')||'<p class="muted">Промокодов пока нет.</p>';
+  }catch(e){promoList.textContent='Не удалось загрузить промокоды: '+e.message}
+ };
+ $('adminPromoCreate').onclick=async()=>{
+  const code=$('adminPromoCode').value.trim().toUpperCase(),reward=Number($('adminPromoReward').value),limitRaw=$('adminPromoLimit').value.trim(),limit=limitRaw?Number(limitRaw):null;
+  if(!/^[A-Z0-9_-]{3,40}$/.test(code)){status.textContent='Код: 3–40 символов, латиница, цифры, _ или -.';return}
+  if(!Number.isSafeInteger(reward)||reward<1||reward>1000000000){status.textContent='Укажи награду от 1 до 1 000 000 000.';return}
+  if(limit!==null&&(!Number.isSafeInteger(limit)||limit<1)){status.textContent='Лимит должен быть целым числом больше нуля.';return}
+  try{
+   const {error}=await db.rpc('admin_create_promo',{p_code:code,p_reward:reward,p_max_uses:limit,p_expires_at:null});
+   if(error)throw error;
+   status.textContent='Промокод '+code+' создан.';$('adminPromoCode').value='';$('adminPromoReward').value='';$('adminPromoLimit').value='';
+   await refreshPromos();
+  }catch(e){status.textContent='Ошибка создания промокода: '+e.message}
+ };
+
  $('adminBan').onclick=async()=>{
   const id=$('adminTarget').value.trim(),reason=$('adminReason').value.trim(),choice=$('adminDuration').value;
   let minutes=choice==='permanent'?null:choice==='custom'?Number($('adminCustomMinutes').value):Number(choice);
