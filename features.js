@@ -20,7 +20,8 @@ tabBar.innerHTML=[
  ['daily','☑','Задания'],
  ['ranking','🏆','Рейтинг'],
  ['promo','🎟','Бонусы'],
- ['profile','⚙','Профиль']
+ ['profile','⚙','Профиль'],
+ ['admin','🛡','Админ']
 ].map(([id,icon,label])=>'<button type="button" class="zed-tab" data-tab="'+id+'"><span>'+icon+'</span><small>'+label+'</small></button>').join('');
 const tabPanels={};
 const tabHost=document.createElement('main');
@@ -35,6 +36,7 @@ page.insertBefore(tabHost,hero);
 gamePanel.append(hero,grid);
 const rightColumn=grid.children[1];
 const accountCard=document.getElementById('account');
+const adminPanelCard=document.getElementById('adminPanel');
 const leaderboardCard=document.getElementById('leaderboard');
 const statsCard=Array.from(rightColumn.children).find(el=>el.textContent.includes('СТАТИСТИКА'));
 const dailyCard=document.getElementById('dailyCard');
@@ -46,6 +48,9 @@ promoPanel.appendChild(promoCard);
 rankingPanel.append(leaderboardCard,seasonCard);
 profilePanel.append(accountCard,settingsCard);
 if(statsCard)profilePanel.appendChild(statsCard);
+adminTabPanel.appendChild(adminPanelCard);
+const adminTabButton=tabBar.querySelector('[data-tab="admin"]');
+adminTabButton.hidden=true;
 const footer=document.querySelector('.footer');
 const activateTab=(id)=>{
  Object.entries(tabPanels).forEach(([key,panel])=>panel.hidden=key!==id);
@@ -65,7 +70,7 @@ const initialTab=localStorage.getItem('zedalit-active-tab');
 activateTab(tabPanels[initialTab]?initialTab:'game');
 const tabStyle=document.createElement('style');
 tabStyle.textContent=`
-.zed-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;position:sticky;top:0;z-index:20;margin:12px 0;padding:8px;background:#0c0b16ee;backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:15px}
+.zed-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;position:sticky;top:0;z-index:20;margin:12px 0;padding:8px;background:#0c0b16ee;backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:15px}
 .zed-tab{min-width:0;border:1px solid transparent;border-radius:10px;padding:9px 3px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
 .zed-tab span{font-size:19px;line-height:1.2}.zed-tab small{font-size:11px;font-weight:700}
 .zed-tab.active{background:#9b70ff22;border-color:#9b70ff77;color:#e5d7ff}
