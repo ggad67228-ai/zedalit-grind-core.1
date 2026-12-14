@@ -4,7 +4,8 @@
   "private": true,
   "description": "ZEDALIT Grind Core Android wrapper",
   "scripts": {
-    "android:sync": "cap sync android"
+    "android:sync": "cap sync android",
+    "test": "node scripts/validate-web.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
