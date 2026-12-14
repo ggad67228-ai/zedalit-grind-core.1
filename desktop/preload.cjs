@@ -24,5 +24,13 @@ contextBridge.exposeInMainWorld('zedalitDesktop', {
         callback({ok:false,message:String(error.message || error)});
       }
     });
+  },
+  getInfo() { return ipcRenderer.invoke('zedalit:get-desktop-info'); },
+  setZoom(value) { return ipcRenderer.invoke('zedalit:set-zoom', value); },
+  toggleFullscreen() { return ipcRenderer.invoke('zedalit:toggle-fullscreen'); },
+  notify(payload) { return ipcRenderer.invoke('zedalit:notify', payload); },
+  checkUpdates() { return ipcRenderer.invoke('zedalit:check-updates'); },
+  onZoomChanged(callback) {
+    if (typeof callback === 'function') ipcRenderer.on('zedalit-zoom-changed', (_event, value) => callback(value));
   }
 });
