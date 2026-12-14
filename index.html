@@ -87,12 +87,12 @@ function setupAdminPanel(){
   try{
    const {data,error}=await db.rpc('admin_list_players');
    if(error){
-    if(String(error.message||'').includes('admin_required')){panel.hidden=true;return}
+    if(String(error.message||'').includes('admin_required')){panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=true);status.textContent='У этой учётной записи нет прав администратора.';return}
     throw error;
    }
-   panel.hidden=false;status.textContent='Администратор подтверждён · игроков: '+(data?.length||0);refreshPromos();
+   panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=false);status.textContent='Администратор подтверждён · игроков: '+(data?.length||0);refreshPromos();
    list.innerHTML=(data||[]).map(p=>'<article class="item" style="margin-top:8px"><b>'+esc(p.nickname||'(без ника)')+'</b><small>ID: '+esc(p.user_id)+'</small><div class="row"><span>💎 '+Number(p.crystals||0).toLocaleString('ru-RU')+' · ур. '+Number(p.level||1)+'</span><span>'+(p.banned?'🔴 Заблокирован':'🟢 Активен')+'</span></div>'+(p.banned?'<small>Причина: '+esc(p.ban_reason||'—')+' · до: '+(p.ban_expires_at?new Date(p.ban_expires_at).toLocaleString('ru-RU'):'навсегда')+'</small><button class="action secondary full" data-unban="'+esc(p.user_id)+'">Снять бан</button>':'<button class="action secondary full" data-target="'+esc(p.user_id)+'">Выбрать игрока</button>')+'</article>').join('')||'<p class="muted">Игроков пока нет.</p>';
-  }catch(e){panel.hidden=true;status.textContent='Ошибка панели: '+e.message}
+  }catch(e){panel.hidden=false;panel.querySelectorAll('input,button').forEach(el=>el.hidden=true);status.textContent='Не удалось проверить права администратора: '+(e.message||'неизвестная ошибка');console.error('ZEDALIT admin check failed',e)}
  };
  $('adminDuration').onchange=()=>{$('adminCustomMinutes').hidden=$('adminDuration').value!=='custom'};
  $('adminRefresh').onclick=refresh;
