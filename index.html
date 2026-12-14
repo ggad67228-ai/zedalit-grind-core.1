@@ -158,6 +158,15 @@ db.auth.onAuthStateChange((event,session)=>{
   if(lbUser)checkCurrentBan().then(banned=>{if(banned)db.auth.signOut()});
   else {$('mine').disabled=accountBanned;$('challenge').disabled=accountBanned}
 });
+// Explicitly restore the saved session on startup. This also triggers the admin
+// check when the app is reopened with an already-authenticated account.
+db.auth.getSession().then(({data,error})=>{
+  if(error){console.warn('Session restore failed',error);return}
+  const user=data?.session?.user;
+  lbUser=user&&!user.is_anonymous?user:null;
+  emit('auth',{user:lbUser,event:'SESSION_RESTORE'});
+  if(lbUser)checkCurrentBan().then(banned=>{if(banned)db.auth.signOut()});
+}).catch(error=>console.warn('Session restore failed',error));
 $('authRegister').onclick=async()=>{
  const {email,password}=authFields();
  if(!email||!email.includes('@'))return authMsg('Введи корректную почту.');
