@@ -33,7 +33,9 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          mkdir -p www/assets
           cp features.js www/features.js
+          cp assets/zedalit-avatar.svg www/assets/zedalit-avatar.svg
 
       - name: Install Capacitor
         run: npm install
