@@ -130,6 +130,7 @@ function setupAdminPanel(){
   if(pick){$('adminTarget').value=pick.dataset.target;status.textContent='Игрок выбран. Укажи причину и срок.'}
   if(unban){if(!confirm('Снять блокировку с этого игрока?'))return;try{const {error}=await db.rpc('admin_unban_player',{p_user_id:unban.dataset.unban});if(error)throw error;status.textContent='Блокировка снята.';await refresh()}catch(err){status.textContent='Ошибка разблокировки: '+err.message}}
  });
+ window.ZEDALIT_ADMIN_REFRESH=refresh;
  window.ZEDALIT_EVENTS.on('auth',({user})=>{if(user)refresh();else panel.hidden=true});
 };
 async function checkCurrentBan(){
@@ -150,6 +151,7 @@ async function checkCurrentBan(){
 }
 function setupAuthUI(){
 async function authMsg(message){$('authStatus').textContent=message}
+function setAuthView(user){const signedIn=!!user;['authNickname','authEmail','authPassword','authRegister','authLogin','authReset','authSetPass'].forEach(id=>{$(id).hidden=signedIn});$('authLogout').hidden=!signedIn;if(signedIn){$('authNickname').value='';$('authEmail').value=user.email||'';$('authPassword').value='';$('authStatus').textContent='Вход выполнен: '+(user.user_metadata?.nickname||user.email||'аккаунт')+'. Аккаунт подключён.';}else{$('authStatus').textContent='Создай аккаунт по почте и паролю или войди в существующий.';}}
 function authFields(){return {email:$('authEmail').value.trim(),password:$('authPassword').value}}
 if(!db){authMsg('Не удалось подключиться к сервису аккаунтов.');return}
 db.auth.onAuthStateChange((event,session)=>{
@@ -158,6 +160,8 @@ db.auth.onAuthStateChange((event,session)=>{
   else if(event==='SIGNED_IN'&&lbUser)authMsg('Вход выполнен. Твой аккаунт подключён.');
   else if(event==='SIGNED_OUT')authMsg('Ты вышел из аккаунта. Войди или зарегистрируйся.');
   emit('auth',{user:lbUser,event});
+  setAuthView(lbUser);
+  if(lbUser){window.ZEDALIT_ADMIN_REFRESH?.();}
   if(lbUser)checkCurrentBan().then(banned=>{if(banned)db.auth.signOut()});
   else {$('mine').disabled=accountBanned;$('challenge').disabled=accountBanned}
 });
@@ -168,6 +172,8 @@ db.auth.getSession().then(({data,error})=>{
   const user=data?.session?.user;
   lbUser=user&&!user.is_anonymous?user:null;
   emit('auth',{user:lbUser,event:'SESSION_RESTORE'});
+  setAuthView(lbUser);
+  if(lbUser){window.ZEDALIT_ADMIN_REFRESH?.();}
   if(lbUser)checkCurrentBan().then(banned=>{if(banned)db.auth.signOut()});
 }).catch(error=>console.warn('Session restore failed',error));
 $('authRegister').onclick=async()=>{
@@ -196,7 +202,7 @@ $('authLogin').onclick=async()=>{
  try{
   const {data,error}=await db.auth.signInWithPassword({email,password});
   if(error)throw error;
-  lbUser=data.user;
+  lbUser=data.user;setAuthView(lbUser);window.ZEDALIT_ADMIN_REFRESH?.();
   const savedNick=lbUser.user_metadata?.nickname;
   if(savedNick){
    $('lbNick').value=savedNick;localStorage.setItem(nickKey,savedNick);
