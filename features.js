@@ -16,6 +16,32 @@ before.insertAdjacentHTML('beforebegin',`
 <section class="card" id="achievementsCard"><div class="label">НАГРАДЫ</div><h2>🏅 Достижения</h2><div id="achievementRows"></div></section>
 <section class="card" id="seasonCard"><div class="label">СЕЗОННЫЙ РЕЙТИНГ</div><h2>🏅 Сезон ${new Date().toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><p class="muted">Сезон обновляется каждый месяц. Публикуй результат в глобальном рейтинге, чтобы попасть сюда.</p><p class="muted" id="seasonStatus">Загрузка сезона...</p><div id="seasonRows"></div></section>
 <section class="card" id="settingsCard"><div class="label">ОФОРМЛЕНИЕ</div><h2>🎨 Темы интерфейса</h2><p class="muted">Выбери оформление игры. Настройка сохраняется на этом устройстве.</p><select class="input" id="themeSelect" style="margin-top:10px"><option value="void">Космос</option><option value="ice">Лёд</option><option value="ember">Янтарь</option><option value="mint">Мята</option></select><p class="muted" id="cloudStatus">Облачное сохранение: ожидает входа в аккаунт.</p></section>
+<section class="card" id="desktopSettingsCard">
+ <div class="label">WINDOWS DESKTOP</div><h2>🖥️ Настройки ПК</h2>
+ <p class="muted" id="desktopAvailability">Дополнительные функции доступны в установленной Windows-версии ZEDALIT.</p>
+ <div id="desktopControls" hidden>
+  <div class="row"><span>Версия приложения</span><b id="desktopVersion">—</b></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0">
+   <button class="action" id="desktopFullscreen">⛶ Полный экран</button>
+   <button class="action secondary" id="desktopNotify">🔔 Тест уведомления</button>
+  </div>
+  <label class="muted" for="desktopZoom">Масштаб интерфейса: <b id="desktopZoomValue">100%</b></label>
+  <input class="input" id="desktopZoom" type="range" min="80" max="140" step="5" value="100">
+  <button class="action secondary full" id="desktopZoomReset">Сбросить масштаб</button>
+  <hr style="border-color:var(--line);margin:16px 0">
+  <h3>⬆️ Обновления</h3>
+  <p class="muted">Проверка опубликованных релизов GitHub. Обновление устанавливается вручную после скачивания.</p>
+  <button class="action full" id="desktopCheckUpdates">Проверить обновления</button>
+  <p class="result" id="desktopUpdateStatus" aria-live="polite"></p>
+  <a class="action full" id="desktopReleaseLink" href="https://github.com/ggad67228-ai/zedalit-grind-core.1/releases" target="_blank" rel="noopener" hidden>Открыть страницу релизов</a>
+  <hr style="border-color:var(--line);margin:16px 0">
+  <h3>⌨️ Горячие клавиши</h3>
+  <div class="row"><span>Полный экран</span><b>F11 или Ctrl + Shift + F</b></div>
+  <div class="row"><span>Увеличить</span><b>Ctrl + +</b></div>
+  <div class="row"><span>Уменьшить</span><b>Ctrl + −</b></div>
+  <div class="row"><span>Сброс масштаба</span><b>Ctrl + 0</b></div>
+ </div>
+</section>
 `);
 
 /* Tabbed navigation: organize the existing screens without deleting features. */
@@ -378,4 +404,55 @@ $('themeSelect').onchange=()=>{
  document.body.dataset.theme=theme;
  localStorage.setItem('zedalit-theme',theme);
 };
+
+/* Native Windows desktop features are exposed through a narrow preload bridge. */
+const desktop=window.zedalitDesktop;
+if(desktop){
+ const controls=$('desktopControls');
+ controls.hidden=false;
+ $('desktopAvailability').textContent='Настройки Windows активны. Горячие клавиши работают в любом разделе.';
+ const zoomSlider=$('desktopZoom');
+ const zoomValue=$('desktopZoomValue');
+ const applyZoomValue=value=>{
+  const percent=Math.round(Number(value)*100);
+  zoomSlider.value=String(percent);
+  zoomValue.textContent=percent+'%';
+ };
+ desktop.getInfo().then(info=>{
+  $('desktopVersion').textContent=info.version||'—';
+  applyZoomValue(info.zoom||1);
+ }).catch(()=>{});
+ desktop.onZoomChanged(value=>applyZoomValue(value));
+ zoomSlider.addEventListener('input',async()=>{
+  try{const actual=await desktop.setZoom(Number(zoomSlider.value)/100);applyZoomValue(actual)}
+  catch(e){$('desktopUpdateStatus').textContent='Не удалось изменить масштаб.'}
+ });
+ $('desktopZoomReset').onclick=async()=>{const actual=await desktop.setZoom(1);applyZoomValue(actual)};
+ $('desktopFullscreen').onclick=async()=>{
+  const active=await desktop.toggleFullscreen();
+  $('desktopFullscreen').textContent=active?'↙ Оконный режим':'⛶ Полный экран';
+ };
+ $('desktopNotify').onclick=async()=>{
+  const result=await desktop.notify({title:'ZEDALIT',body:'Уведомления Windows работают!'});
+  $('desktopUpdateStatus').textContent=result.ok?'Тестовое уведомление отправлено.':result.message;
+ };
+ $('desktopCheckUpdates').onclick=async()=>{
+  const button=$('desktopCheckUpdates'),status=$('desktopUpdateStatus'),link=$('desktopReleaseLink');
+  button.disabled=true;status.textContent='Проверяем GitHub Releases...';link.hidden=true;
+  try{
+   const result=await desktop.checkUpdates();
+   if(!result.ok)throw new Error(result.message||'Ошибка проверки');
+   if(result.available){
+    status.textContent='Найден релиз '+result.version+'. Открой страницу релиза, чтобы посмотреть установщик.';
+    link.href=result.url;link.hidden=false;
+   }else{
+    status.textContent=result.message||'Новых опубликованных релизов пока нет.';
+    link.href=result.releasesUrl||'https://github.com/ggad67228-ai/zedalit-grind-core.1/releases';link.hidden=false;
+   }
+  }catch(error){status.textContent=error.message||'Не удалось проверить обновления.'}
+  finally{button.disabled=false}
+ };
+}else{
+ $('desktopAvailability').textContent='Ты открыл веб-версию. Эти настройки доступны в установленном ZEDALIT для Windows.';
+}
 })();
