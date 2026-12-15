@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090912"><link rel="icon" type="image/webp" href="./assets/zedalit-avatar.webp">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090912"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="ZEDALIT"><link rel="apple-touch-icon" href="./assets/zedalit-avatar.webp"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/webp" href="./assets/zedalit-avatar.webp">
 <title>ZEDALIT — Grind Core</title>
 <style>
 :root{color-scheme:dark;--bg:#090912;--panel:#141421;--line:#2b2940;--purple:#a47bff;--muted:#9995ae;--green:#73e5b1}
@@ -383,4 +383,4 @@ lbInit();
 setInterval(()=>{if(lbUser)lbPublish()},30000);
 let elapsed=Math.min(10800,Math.max(0,(Date.now()-(s.last||Date.now()))/1000));if(elapsed>2){let offline=passive()*elapsed*.5;if(offline>0){gain(offline);toast('Пока тебя не было, добыто '+fmt(offline)+' кристаллов.')}}save();render();setInterval(()=>{let n=passive();if(n>0){gain(n);save();render()}else render()},1000);
 })();
-</script><script src="./features.js"></script><script type="module" src="./auth-bridge.js"></script></body></html>
+</script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script><script src="./features.js"></script><script type="module" src="./auth-bridge.js"></script></body></html>
