@@ -1,0 +1,18 @@
+{
+  "name": "ZEDALIT — Grind Core",
+  "short_name": "ZEDALIT",
+  "description": "ZEDALIT Grind Core",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090912",
+  "theme_color": "#090912",
+  "icons": [
+    {
+      "src": "./assets/zedalit-avatar.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
